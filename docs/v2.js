@@ -43,14 +43,19 @@ function rdBlock(b) {
   if (b.k === 'def') return `<div class="rdc">${lab}<p>${esc(b.t)}</p></div>`;
   if (b.k === 'tip') return `<div class="rdc tip">${lab || '<div class="rdl">💡 ข้อสังเกต</div>'}<p>${esc(b.t)}</p></div>`;
   if (b.k === 'table') return `<div class="rdt">${b.l ? `<h4>${esc(b.l)}</h4>` : ''}<div class="tw"><table><tr>${b.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${b.rows.map(r => `<tr>${r.map((x, i) => i ? `<td>${esc(x)}</td>` : `<td><b>${esc(x)}</b></td>`).join('')}</tr>`).join('')}</table></div></div>`;
-  if (b.k === 'flow') return `<div class="rdw">${b.l ? `<h4>${esc(b.l)}</h4>` : ''}<div class="flow">${b.steps.map((x, i) => `${i ? '<span class="arr">→</span>' : ''}<span class="fs">${esc(x)}</span>`).join('')}</div></div>`;
+  if (b.k === 'flow') return `<div class="rdw">${b.l ? `<h4>${esc(b.l)}</h4>` : ''}<div class="flow">${b.steps.map((x, i) => `${i ? '<span class="arr">→</span>' : ''}<span class="fs${i === b.steps.length - 1 ? ' last' : ''}">${esc(x)}</span>`).join('')}</div></div>`;
   if (b.k === 'cards') return `<div class="rdw">${b.l ? `<h4>${esc(b.l)}</h4>` : ''}<div class="kcards">${b.items.map(x => `<div class="kc">${x[2] ? `<span class="kb">${esc(x[2])}</span>` : ''}<b>${esc(x[0])}</b><p>${esc(x[1])}</p></div>`).join('')}</div></div>`;
   if (b.k === 'lab') return `<div class="lab"><div class="rdl">🧪 ${esc(b.l || 'ปฏิบัติการ')}</div><ol>${b.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>${b.submit ? `<p class="small"><b>ส่งงาน:</b> ${esc(b.submit)}</p>` : ''}</div>`;
   return '';
 }
 function readingHtml(c) {
-  const hero = c && c.hero ? `<div class="rdhero"><div class="rdn">${esc(c.hero.n)}</div><div><h2>${esc(c.hero.title)}</h2>${c.hero.sub ? `<p class="mute">${esc(c.hero.sub)}</p>` : ''}${(c.hero.toc || []).length ? `<div class="rdtoc"><b>ในบทนี้</b>${c.hero.toc.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}</div></div>` : '';
-  return hero + ((c && c.sections) || []).map(x => `<div class="rd">${x.h ? `<h3>${esc(x.h)}</h3>` : ''}${(x.p || []).map(t => /^• /.test(t) ? `<p class="rdb">${esc(t)}</p>` : `<p>${esc(t)}</p>`).join('')}${(x.b || []).map(rdBlock).join('')}${(x.img || []).map(i => `<figure class="rdf"><img src="${esc(i[0])}" alt="${esc(i[1])}" loading="lazy" onerror="this.closest('figure').remove()"><figcaption>${esc(i[1])}</figcaption></figure>`).join('')}</div>`).join('');
+  const H = c && c.hero, secs = (c && c.sections) || [], id = 'rd' + Math.random().toString(36).slice(2, 7);
+  const split = h => { const m = /^(\d+\.\d+)\s+(.*)$/.exec(h || ''); return m ? [m[1], m[2]] : /^ปฏิบัติการที่/.test(h || '') ? ['Lab', h] : ['', h || '']; };
+  const body = secs.map((x, i) => { const [n, t] = split(x.h);
+    return `<section class="rd" id="${id}-${i}">${x.h ? `<h3 class="rdh">${n ? `<span class="rdnum">${esc(n)}</span>` : ''}<span>${esc(t)}</span></h3>` : ''}${(x.p || []).map(t => /^• /.test(t) ? `<p class="rdb">${esc(t)}</p>` : `<p${x.h ? '' : ' class="rdintro"'}>${esc(t)}</p>`).join('')}${(x.b || []).map(rdBlock).join('')}${(x.img || []).map(i => `<figure class="rdf"><img src="${esc(i[0])}" alt="${esc(i[1])}" loading="lazy" onerror="this.closest('figure').remove()"><figcaption>${esc(i[1])}</figcaption></figure>`).join('')}</section>`; }).join('');
+  if (!H) return body;
+  const toc = secs.map((x, i) => [x, i]).filter(([x]) => x.h).map(([x, i]) => { const [n, t] = split(x.h); return `<a href="#" onclick="event.preventDefault();document.getElementById('${id}-${i}').scrollIntoView({behavior:'smooth',block:'start'})"><i>${esc(n)}</i>${esc(t)}</a>`; }).join('');
+  return `<div class="rdpage"><header class="rdhero"><div class="rdn">${esc(H.n)}</div><div><h2>${esc(H.title)}</h2>${H.sub ? `<p>${esc(H.sub)}</p>` : ''}</div></header><div class="rdcols"><nav class="rdside"><b>ในบทนี้</b>${toc}</nav><div class="rdmain">${body}</div></div></div>`;
 }
 function contentToText(type, c) {
   if (!c) return '';
