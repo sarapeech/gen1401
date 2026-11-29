@@ -167,3 +167,14 @@ input:focus,select:focus,textarea:focus{outline-color:var(--acc);border-color:va
 .kc{border-radius:16px;padding:.9rem 1.1rem}.kc b{display:block;color:var(--acc);font-size:1.05rem;margin-bottom:.3rem}.kc p{color:inherit;font-size:1rem;margin:0}
 .fs{background:#fff;color:var(--pri);border:1.5px solid #f0dcae;font-weight:600}.fs.last{background:#ffe3b8;border-color:var(--acc)}
 .rdw h4,.rdt h4{font-size:1.15rem}
+
+/* ภาพประกอบและมาสคอต */
+.hero .hmas{width:104px;flex:none}.mascot{width:100%;height:auto;display:block;animation:bob 2.6s ease-in-out infinite}
+.mascot .wave{transform-origin:102px 104px;animation:wv 1.6s ease-in-out infinite}
+.bubble{display:inline-block;margin-top:.6rem;background:#fff;border-radius:14px 14px 14px 4px;padding:.4rem .9rem;font-weight:600;box-shadow:0 1px 3px rgba(80,50,0,.15)}
+.chart{flex:none;border-radius:18px;box-shadow:0 1px 3px rgba(80,50,0,.12)}
+.mhead{align-items:center}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes wv{0%,100%{transform:rotate(0)}50%{transform:rotate(-14deg)}}
+@media (prefers-reduced-motion:reduce){.mascot,.mascot .wave{animation:none}}
+@media (max-width:560px){.hero .hmas{width:78px}.chart{width:44px;height:44px}.mnum{font-size:1.8rem;min-width:2rem}}
