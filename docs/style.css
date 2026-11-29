@@ -253,3 +253,7 @@ body.stu{--pri:#12306b;--pri-l:#dcecff;--acc:#2f6fe0;--amb:#ffc21a;--line:#d7e6f
 .proj .phead,.proj .hbanner{display:none}
 @media print{.phead,.hbanner{display:none}body.stu{background:#fff}}
 @media(max-width:480px){.stu .top .brand{font-size:1rem}.stu .top .brand::before{font-size:1.2rem;margin-right:.3rem}.stu .top button{padding:.4rem .8rem}}
+.secpick{display:flex;gap:.4rem;flex-wrap:wrap}
+.secpick button{border:1.5px solid #bcd9fb;background:#fff;color:#12306b;border-radius:999px;padding:.35rem .9rem;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.2}
+.secpick button small{font-weight:500;font-size:.72rem;color:var(--mute)}
+.secpick button.on{background:#2f6fe0;border-color:#2f6fe0;color:#fff}.secpick button.on small{color:#e1f0ff}

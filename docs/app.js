@@ -67,7 +67,8 @@ function modal(html, onMount) {
 function closeModal() { const m = $('#modal'); if (m) m.remove(); }
 function secSelect() {
   if (!S.sections.length) return '';
-  return `<select class="sel-sec" data-act="selsec" aria-label="เลือกกลุ่มเรียน">${S.sections.map(s => `<option value="${s.id}" ${s.id === S.sel ? 'selected' : ''}>กลุ่ม ${esc(s.code)}${s.name ? ' · ' + esc(s.name) : ''} (${s.students} คน)</option>`).join('')}</select>`;
+  if (S.sections.length > 8) return `<select class="sel-sec" data-act="selsec" aria-label="เลือกกลุ่มเรียน">${S.sections.map(s => `<option value="${s.id}" ${s.id === S.sel ? 'selected' : ''}>กลุ่ม ${esc(s.code)}${s.name ? ' · ' + esc(s.name) : ''} (${s.students} คน)</option>`).join('')}</select>`;
+  return `<div class="secpick" role="group" aria-label="เลือกกลุ่มเรียน">${S.sections.map(s => `<button type="button" class="${s.id === S.sel ? 'on' : ''}" data-act="selsec2" data-id="${s.id}" title="${s.students} คน">กลุ่ม ${esc(s.code)}<small>${s.students} คน</small></button>`).join('')}</div>`;
 }
 const noSection = () => `<div class="card empty">ยังไม่มีกลุ่มเรียน — ไปที่แท็บ <a href="#/settings">ตั้งค่า</a> เพื่อสร้างกลุ่มเรียนและนำเข้ารายชื่อนักศึกษา</div>`;
 
@@ -84,6 +85,7 @@ document.addEventListener('submit', e => {
   const fn = F[f.dataset.form]; if (fn) { const b = f.querySelector('button[type=submit]'); if (b) b.disabled = true; Promise.resolve(fn(f, e)).finally(() => { if (b && b.isConnected) b.disabled = false; }); }
 });
 const F = {};
+A.selsec2 = el => { S.sel = Number(el.dataset.id); localStorage.setItem('sel', S.sel); render(); };
 A.selsec = el => { S.sel = Number(el.value); localStorage.setItem('sel', S.sel); render(); };
 A.close = closeModal;
 A.logout = async () => { await POST('/api/logout').catch(() => { }); tk.set(null); TICKET = ''; S.me = null; location.hash = ''; render(); };
