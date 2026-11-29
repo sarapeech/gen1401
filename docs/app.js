@@ -75,6 +75,7 @@ const noSection = () => `<div class="card empty">ยังไม่มีกล�
 const A = {};
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
+  if (el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type === 'file')) return; // ให้ทำงานตอน change เท่านั้น ไม่งั้นเมนูจะเด้งปิดตอนกด
   const fn = A[el.dataset.act]; if (fn) { if (el.tagName === 'A') e.preventDefault(); fn(el, e); }
 });
 document.addEventListener('change', e => { const el = e.target.closest('select[data-act],input[type=file][data-act]'); if (el && A[el.dataset.act]) A[el.dataset.act](el, e); });
