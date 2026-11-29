@@ -5,6 +5,7 @@ const GAMES = ['match', 'flash', 'sort', 'speed'];
 const CONTENT_TYPES = ['reading', ...GAMES];
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 TEACHER_TABS.splice(2, 0, ['content', 'เนื้อหา']);
+TEACHER_TABS.splice(3, 0, ['progress', 'ความคืบหน้า']);
 TEACHER_TABS.splice(TEACHER_TABS.length - 2, 0, ['ai', '✨ ผู้ช่วย AI']);
 STUDENT_TABS.splice(1, 0, ['learn', 'เรียนรู้']);
 
@@ -191,11 +192,28 @@ A.aitest = el => safe(async () => { el.disabled = true; $('#aitr').textContent =
 SV.learn = async (v, [id]) => {
   const list = await GET('/api/activities'); S.learn = list;
   if (id) return learnItem(v, list.find(x => x.id === Number(id)));
-  const weeks = {}; list.forEach(a => (weeks[a.week || 0] ||= []).push(a));
-  const done = list.filter(a => a.progress && a.progress.done).length;
-  v.innerHTML = `<h2>เรียนรู้</h2><p class="mute">คลิป เอกสารประกอบการสอน เกม และแบบฝึกหัดของรายวิชา · ทำแล้ว ${done}/${list.length} รายการ</p>
-  <div class="bar" style="margin-bottom:1rem"><i style="width:${pct(done, list.length)}%"></i></div>
-  ${Object.keys(weeks).sort((a, b) => a - b).map(w => `<div class="card"><h3>${w == 0 ? 'ทั่วไป' : 'สัปดาห์ที่ ' + w}</h3><div class="learn">${weeks[w].map(a => `<a class="lcard" href="#/learn/${a.id}"><span class="ico">${ACT[a.type][0]}</span><span class="grow"><b>${esc(a.title)}</b><br><span class="small mute">${ACT[a.type][1]}${a.progress && a.progress.best != null ? ' · คะแนนดีที่สุด ' + a.progress.best + '%' : ''}</span></span>${a.progress && a.progress.done ? '<span class="chip ok">✓ ทำแล้ว</span>' : ''}</a>`).join('')}</div></div>`).join('') || '<div class="card empty">อาจารย์ยังไม่ได้เพิ่มเนื้อหา</div>'}`;
+  const chapOf = a => { const m = /บทที่\s*(\d+)/.exec(a.title); return m ? Number(m[1]) : 0; };
+  const order = { reading: 0, flash: 1, match: 2, sort: 2, speed: 2, video: 3, document: 4, link: 4 };
+  const chs = {}; list.forEach(a => (chs[chapOf(a)] ||= []).push(a));
+  const isDone = a => !!(a.progress && a.progress.done);
+  const core = a => ['reading', 'flash', 'match', 'sort', 'speed', 'video'].includes(a.type);
+  const done = list.filter(a => core(a) && isDone(a)).length, totalCore = list.filter(core).length;
+  const xp = done * 10, level = Math.floor(done / 4) + 1;
+  const keys = Object.keys(chs).map(Number).sort((a, b) => (a || 99) - (b || 99));
+  let firstOpen = null;
+  const cards = keys.map(n => {
+    const items = chs[n].slice().sort((a, b) => (order[a.type] ?? 5) - (order[b.type] ?? 5) || a.id - b.id);
+    const cc = items.filter(core), cd = cc.filter(isDone).length, full = cc.length > 0 && cd === cc.length;
+    if (!full && firstOpen === null && n) firstOpen = n;
+    const rd = items.find(a => a.type === 'reading');
+    const title = n ? (rd ? rd.title.replace(/^📖\s*บทเรียน\s*/, '') : 'บทที่ ' + n) : 'เอกสารและกิจกรรมทั่วไป';
+    const steps = items.map(a => `<a class="mstep ${isDone(a) ? 'ok' : ''}" href="#/learn/${a.id}"><span class="ico">${isDone(a) ? '✅' : ACT[a.type][0]}</span><span class="grow">${a.type === 'reading' ? 'อ่านบทเรียน' : a.type === 'flash' ? 'ทบทวนบัตรคำ' : esc(a.title.replace(/^บทที่\s*\d+\s*[^—]*—\s*/, '').replace(/^[🗂📖]\s*/, ''))}<span class="small mute"> · ${ACT[a.type][1]}${a.progress && a.progress.best != null ? ' · ' + a.progress.best + '%' : ''}</span></span></a>`).join('') + (n ? '<a class="mstep" href="#/quizzes"><span class="ico">📝</span><span class="grow">ทำแบบทดสอบท้ายบท<span class="small mute"> · ไปที่แท็บแบบทดสอบ</span></span></a>' : '');
+    return `<div class="mission ${full ? 'done' : ''}" data-n="${n}"><div class="mhead"><div class="mnum">${n ? n : '★'}</div><div class="grow"><h3>${n ? 'ภารกิจที่ ' + n + ' · ' : ''}${esc(title)}</h3><div class="bar"><i style="width:${pct(cd, cc.length)}%"></i></div><span class="small mute">${cd}/${cc.length} ขั้น ${full ? '· สำเร็จแล้ว 🎉' : ''}</span></div></div><div class="msteps">${steps}</div></div>`;
+  }).join('');
+  v.innerHTML = `<div class="hero"><div><h2>🗺 เส้นทางการเรียนรู้</h2><p>ทำภารกิจทีละบท: อ่าน → ทบทวน → ทดสอบ</p></div><div class="hstats"><div><b>${xp}</b><span>XP</span></div><div><b>${level}</b><span>เลเวล</span></div><div><b>${done}/${totalCore}</b><span>ขั้นที่ผ่าน</span></div></div></div>
+  <div class="bar big" style="margin-bottom:1rem"><i style="width:${pct(done, totalCore)}%"></i></div>
+  ${firstOpen ? `<p class="mute">ภารกิจถัดไปของคุณ: <b>ภารกิจที่ ${firstOpen}</b></p>` : ''}
+  ${cards || '<div class="card empty">อาจารย์ยังไม่ได้เพิ่มเนื้อหา</div>'}`;
 };
 async function learnItem(v, a) {
   if (!a) { v.innerHTML = '<div class="err">ไม่พบรายการ</div>'; return; }
@@ -263,3 +281,20 @@ function gSpeed(box, c, report, restart) {
 }
 
 boot();
+
+
+/* =================== TEACHER: ตารางความคืบหน้า =================== */
+TV.progress = async v => {
+  if (!S.sections.length) return v.innerHTML = '<div class="card empty">ยังไม่มีกลุ่มเรียน</div>';
+  const d = await GET('/api/progress-matrix?section=' + S.sel);
+  const chapOf = a => { const m = /บทที่\s*(\d+)/.exec(a.title); return m ? Number(m[1]) : 0; };
+  const core = a => ['reading', 'flash', 'match', 'sort', 'speed', 'video'].includes(a.type);
+  const acts = d.acts.filter(core), chs = {};
+  acts.forEach(a => (chs[chapOf(a)] ||= []).push(a.id));
+  const keys = Object.keys(chs).map(Number).sort((a, b) => (a || 99) - (b || 99));
+  const cell = (st, n) => { const ids = chs[n], c = ids.filter(i => st.done[i]).length, p = pct(c, ids.length); return `<td class="n"><span class="pc ${p >= 100 ? 'ok' : p > 0 ? 'mid' : ''}">${c}/${ids.length}</span></td>`; };
+  v.innerHTML = `<div class="row sp"><h2>ความคืบหน้าการเรียนรู้</h2><div class="row">${secSelect()}</div></div>
+  <div class="note">แสดงจำนวนขั้นที่นักศึกษาทำแล้วในแต่ละบท (บทเรียนอ่าน บัตรคำ เกม คลิป) · เขียวคือครบทุกขั้น</div>
+  <div class="card flat"><div class="tw"><table><tr><th>รหัส</th><th>ชื่อ</th>${keys.map(n => `<th class="n">${n ? 'บท ' + n : 'อื่นๆ'}</th>`).join('')}<th class="n">รวม</th></tr>
+  ${d.students.map(st => { const all = acts.filter(a => st.done[a.id]).length; return `<tr><td>${esc(st.code)}</td><td>${esc(st.name)}</td>${keys.map(n => cell(st, n)).join('')}<td class="n"><b>${pct(all, acts.length)}%</b></td></tr>`; }).join('') || `<tr><td colspan="${keys.length + 3}" class="empty">ยังไม่มีนักศึกษา</td></tr>`}</table></div></div>`;
+};

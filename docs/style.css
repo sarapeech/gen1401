@@ -111,3 +111,33 @@ td input{padding:.3rem .5rem;min-width:70px}
 
 .rd{margin:0 0 1rem}.rd h3{margin:.2rem 0 .4rem;font-size:1.05rem}.rd p{margin:.3rem 0;line-height:1.75}.rdb{padding-left:.8rem}
 .rdf{margin:.8rem 0;text-align:center}.rdf img{max-width:100%;max-height:420px;border-radius:8px;border:1px solid #e3e8ef}.rdf figcaption{font-size:.85rem;color:#667;margin-top:.25rem}
+
+/* ===== v3.1 ธีมครีม-เหลืองอำพัน (ตามตัวอย่างวิชา 4613240) ===== */
+:root{--bg:#fff8e8;--pri:#2b1d0a;--pri-d:#000;--pri-l:#fdecc0;--acc:#e8620f;--amb:#f7b500;--line:#efe3c4}
+body{font-family:'Prompt','Noto Sans Thai','Sarabun',system-ui,sans-serif}
+.top{background:var(--bg);color:var(--pri);border-bottom:1px solid var(--line)}
+.top .brand{font-weight:700}.top .brand::before{content:"GEN";display:inline-block;background:var(--amb);color:var(--pri);border-radius:8px;padding:.1rem .45rem;margin-right:.55rem;font-size:.8rem}
+.top button{background:var(--pri);color:#fff;border-radius:999px;padding:.4rem 1rem}
+nav.tabs{background:var(--bg);border-bottom:1px solid var(--line)}
+nav.tabs a{border-bottom:0;border-radius:999px;margin:.35rem .1rem;padding:.4rem .9rem}
+nav.tabs a.on{background:var(--pri);color:#fff}
+.card,.stat{border-color:var(--line);box-shadow:0 1px 3px rgba(80,50,0,.08)}
+.btn{border-radius:999px;padding:.55rem 1.2rem}
+.btn.sec{background:#fff;color:var(--pri);border-color:var(--pri)}.btn.sec:hover{background:var(--pri-l)}
+.bar{background:#f3e6c2}.bar i{background:var(--acc)}
+a{color:var(--acc)}
+.hero{display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--amb);color:var(--pri);border-radius:18px;padding:1.4rem 1.5rem;margin-bottom:.9rem}
+.hero h2{margin:0;font-size:1.9rem;line-height:1.25;font-weight:700}.hero p{margin:.3rem 0 0}
+.hstats{display:flex;gap:.6rem}.hstats div{background:rgba(255,255,255,.55);border-radius:14px;padding:.45rem .9rem;text-align:center;min-width:76px}.hstats b{display:block;font-size:1.35rem;line-height:1.2;color:var(--acc)}.hstats span{font-size:.78rem}
+.bar.big{height:14px}
+.mission{background:#fff;border:1px solid var(--line);border-radius:18px;padding:1.1rem 1.2rem;margin-bottom:1rem;box-shadow:0 1px 3px rgba(80,50,0,.08)}
+.mission.done{background:#f6fdf8;border-color:#b7e4c7}
+.mhead{display:flex;gap:1rem;align-items:center;margin-bottom:.8rem}
+.mnum{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:2.6rem;font-weight:800;color:var(--acc);line-height:1;min-width:3.2rem}
+.mission.done .mnum{color:var(--ok)}
+.mhead h3{margin:0 0 .35rem;font-size:1.15rem}
+.msteps{display:grid;gap:.45rem}
+.mstep{display:flex;align-items:center;gap:.7rem;border:1px solid var(--line);border-radius:12px;padding:.55rem .85rem;text-decoration:none;color:inherit;background:#fffdf6}
+.mstep:hover{border-color:var(--acc);background:var(--pri-l)}.mstep.ok{background:var(--ok-l);border-color:#b7e4c7}.mstep .ico{font-size:1.3rem}
+.pc{display:inline-block;min-width:3rem;padding:.1rem .5rem;border-radius:999px;background:#f3e6c2;font-size:.85rem}.pc.ok{background:var(--ok-l);color:var(--ok);font-weight:600}.pc.mid{background:var(--warn-l);color:var(--warn)}
+input:focus,select:focus,textarea:focus{outline-color:var(--acc);border-color:var(--acc)}
