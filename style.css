@@ -101,3 +101,10 @@ td input{padding:.3rem .5rem;min-width:70px}
   .chip{border:1px solid #888;background:#fff!important;color:#000!important}
 }
 .tw td:nth-child(2){white-space:nowrap}
+
+/* ---- ปุ่มรูปตาในช่องรหัสผ่าน ---- */
+.pw-wrap{position:relative}
+.pw-wrap input{padding-right:2.8rem}
+.pw-eye{position:absolute;right:.35rem;top:50%;transform:translateY(-50%);background:none;border:0;padding:.35rem;cursor:pointer;color:#475569;line-height:0;border-radius:8px;width:auto}
+.pw-eye:hover{background:#eef2f7}
+@media print{.pw-eye{display:none!important}}
