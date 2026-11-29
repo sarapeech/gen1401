@@ -141,3 +141,14 @@ a{color:var(--acc)}
 .mstep:hover{border-color:var(--acc);background:var(--pri-l)}.mstep.ok{background:var(--ok-l);border-color:#b7e4c7}.mstep .ico{font-size:1.3rem}
 .pc{display:inline-block;min-width:3rem;padding:.1rem .5rem;border-radius:999px;background:#f3e6c2;font-size:.85rem}.pc.ok{background:var(--ok-l);color:var(--ok);font-weight:600}.pc.mid{background:var(--warn-l);color:var(--warn)}
 input:focus,select:focus,textarea:focus{outline-color:var(--acc);border-color:var(--acc)}
+
+/* ===== บทเรียนแบบมีโครงสร้าง ===== */
+.rdhero{display:flex;gap:1rem;align-items:center;background:var(--amb);border-radius:16px;padding:1.1rem 1.3rem;margin-bottom:1rem}
+.rdhero h2{margin:0 0 .2rem;font-size:1.5rem}.rdn{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:3rem;font-weight:800;color:var(--acc);line-height:1}
+.rdtoc{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem;align-items:center}.rdtoc span{background:rgba(255,255,255,.6);border-radius:999px;padding:.1rem .7rem;font-size:.85rem}
+.rdc{border-left:4px solid var(--amb);background:#fffaf0;border-radius:0 10px 10px 0;padding:.6rem 1rem;margin:.7rem 0}.rdc p{margin:.1rem 0}.rdc.tip{border-left-color:var(--acc)}
+.rdl{font-size:.8rem;font-weight:700;color:var(--acc);letter-spacing:.03em;margin-bottom:.15rem}
+.rdt h4,.rdw h4{margin:.8rem 0 .3rem}.rdt table{min-width:100%}
+.flow{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}.fs{background:var(--pri);color:#fff;border-radius:999px;padding:.25rem .8rem;font-size:.9rem}.arr{color:var(--acc);font-weight:700}
+.kcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.6rem}.kc{border:1px solid var(--line);border-radius:12px;padding:.6rem .8rem;background:#fff}.kc p{margin:.2rem 0 0;font-size:.9rem;color:var(--mute)}.kb{display:inline-block;background:var(--amb);color:var(--pri);font-weight:800;border-radius:8px;padding:0 .5rem;margin-right:.4rem}
+.lab{background:#fff7e0;border:2px dashed var(--amb);border-radius:14px;padding:.8rem 1.1rem;margin:.9rem 0}.lab ol{margin:.3rem 0 .6rem 1.2rem;padding:0}.lab li{margin:.25rem 0}

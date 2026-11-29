@@ -38,8 +38,19 @@ const GAME_HELP = {
   sort: ['รายการ | หมวด', 'บรรทัดแรกของช่อง “หมวด” ใส่ชื่อหมวดคั่นด้วยจุลภาค แล้วใส่รายการบรรทัดละ 1 อัน คั่นด้วย | ตามด้วยชื่อหมวดหรือเลขหมวด เช่น\nฟิชชิง | ภัยคุกคาม\nเปิด 2FA | การป้องกัน', '2–5 หมวด'],
   speed: ['ข้อความ | จริง/เท็จ | คำอธิบาย', 'บรรทัดละ 1 ข้อ เช่น\nควรใช้รหัสผ่านเดียวกันทุกเว็บ | เท็จ | ควรใช้รหัสผ่านไม่ซ้ำกัน', 'อย่างน้อย 2 ข้อ']
 };
+function rdBlock(b) {
+  const lab = b.l ? `<div class="rdl">${esc(b.l)}</div>` : '';
+  if (b.k === 'def') return `<div class="rdc">${lab}<p>${esc(b.t)}</p></div>`;
+  if (b.k === 'tip') return `<div class="rdc tip">${lab || '<div class="rdl">💡 ข้อสังเกต</div>'}<p>${esc(b.t)}</p></div>`;
+  if (b.k === 'table') return `<div class="rdt">${b.l ? `<h4>${esc(b.l)}</h4>` : ''}<div class="tw"><table><tr>${b.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${b.rows.map(r => `<tr>${r.map((x, i) => i ? `<td>${esc(x)}</td>` : `<td><b>${esc(x)}</b></td>`).join('')}</tr>`).join('')}</table></div></div>`;
+  if (b.k === 'flow') return `<div class="rdw">${b.l ? `<h4>${esc(b.l)}</h4>` : ''}<div class="flow">${b.steps.map((x, i) => `${i ? '<span class="arr">→</span>' : ''}<span class="fs">${esc(x)}</span>`).join('')}</div></div>`;
+  if (b.k === 'cards') return `<div class="rdw">${b.l ? `<h4>${esc(b.l)}</h4>` : ''}<div class="kcards">${b.items.map(x => `<div class="kc">${x[2] ? `<span class="kb">${esc(x[2])}</span>` : ''}<b>${esc(x[0])}</b><p>${esc(x[1])}</p></div>`).join('')}</div></div>`;
+  if (b.k === 'lab') return `<div class="lab"><div class="rdl">🧪 ${esc(b.l || 'ปฏิบัติการ')}</div><ol>${b.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>${b.submit ? `<p class="small"><b>ส่งงาน:</b> ${esc(b.submit)}</p>` : ''}</div>`;
+  return '';
+}
 function readingHtml(c) {
-  return ((c && c.sections) || []).map(x => `<div class="rd">${x.h ? `<h3>${esc(x.h)}</h3>` : ''}${(x.p || []).map(t => /^• /.test(t) ? `<p class="rdb">${esc(t)}</p>` : `<p>${esc(t)}</p>`).join('')}${(x.img || []).map(i => `<figure class="rdf"><img src="${esc(i[0])}" alt="${esc(i[1])}" loading="lazy" onerror="this.closest('figure').remove()"><figcaption>${esc(i[1])}</figcaption></figure>`).join('')}</div>`).join('');
+  const hero = c && c.hero ? `<div class="rdhero"><div class="rdn">${esc(c.hero.n)}</div><div><h2>${esc(c.hero.title)}</h2>${c.hero.sub ? `<p class="mute">${esc(c.hero.sub)}</p>` : ''}${(c.hero.toc || []).length ? `<div class="rdtoc"><b>ในบทนี้</b>${c.hero.toc.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}</div></div>` : '';
+  return hero + ((c && c.sections) || []).map(x => `<div class="rd">${x.h ? `<h3>${esc(x.h)}</h3>` : ''}${(x.p || []).map(t => /^• /.test(t) ? `<p class="rdb">${esc(t)}</p>` : `<p>${esc(t)}</p>`).join('')}${(x.b || []).map(rdBlock).join('')}${(x.img || []).map(i => `<figure class="rdf"><img src="${esc(i[0])}" alt="${esc(i[1])}" loading="lazy" onerror="this.closest('figure').remove()"><figcaption>${esc(i[1])}</figcaption></figure>`).join('')}</div>`).join('');
 }
 function contentToText(type, c) {
   if (!c) return '';
@@ -71,7 +82,7 @@ TV.content = async v => {
   ${list.map(a => `<tr><td>${a.week || '–'}</td><td><b>${esc(a.title)}</b>${a.section_id ? '' : ' <span class="chip">ทุกกลุ่ม</span>'}<div class="small mute">${esc(a.file_name || a.url || '')}</div></td><td>${ACT[a.type][0]} ${ACT[a.type][1]}</td><td class="n">${a.done}/${a.total}</td><td class="n">${a.avg == null ? '–' : f1(a.avg)}</td><td><span class="chip ${a.published ? 'ok' : ''}">${a.published ? 'เผยแพร่' : 'ฉบับร่าง'}</span></td>
   <td class="nowrap"><button class="btn sm" data-act="actprog" data-id="${a.id}">ความคืบหน้า</button> <button class="btn sm sec" data-act="actform" data-id="${a.id}">แก้ไข</button> <button class="btn sm bad" data-act="actdel" data-id="${a.id}">ลบ</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">ยังไม่มีเนื้อหา กด “เพิ่มเนื้อหา/กิจกรรม”</td></tr>'}</table></div></div>`;
 };
-A.actpack = () => { if (confirm('นำเข้าเนื้อหาบทที่ 1–7 ให้กลุ่มที่เลือก: ลิงก์เอกสาร/สไลด์ + บทเรียนอ่านในเว็บ + บัตรคำ + แบบทดสอบท้ายบท (แบบฝึกหัด ไม่นับคะแนน)\nรายการที่มีชื่อซ้ำจะไม่ถูกเพิ่มซ้ำ')) safe(async () => { const r = await POST('/api/activities/import-pack', { section_id: S.sel }); toast(`เพิ่มแล้ว: บทเรียน ${r.reading} · บัตรคำ ${r.cards} · แบบทดสอบ ${r.quizzes} · ลิงก์ไฟล์ ${r.links}`); render(); }); };
+A.actpack = () => { if (confirm('นำเข้าเนื้อหาบทที่ 1–7 ให้กลุ่มที่เลือก: ลิงก์เอกสาร/สไลด์ + บทเรียนอ่านในเว็บ + บัตรคำ + แบบทดสอบท้ายบท (แบบฝึกหัด ไม่นับคะแนน)\n\nรายการที่มีอยู่แล้วจะถูกอัปเดตเนื้อหาเป็นเวอร์ชันล่าสุด (แบบทดสอบที่มีคนทำแล้วจะไม่ถูกแก้)')) safe(async () => { const r = await POST('/api/activities/import-pack', { section_id: S.sel, refresh: true }); toast(`เพิ่มแล้ว: บทเรียน ${r.reading} · บัตรคำ ${r.cards} · แบบทดสอบ ${r.quizzes} · อัปเดต ${r.updated || 0} รายการ`); render(); }); };
 A.actseed = () => { if (confirm('เพิ่มเอกสารประกอบการสอนและสไลด์ 7 บท (เป็นลิงก์ไปยังไฟล์ใน Drive ของรายวิชา) ให้กลุ่มที่เลือก?\nรายการที่มีชื่อซ้ำจะไม่ถูกเพิ่มซ้ำ')) safe(async () => { const r = await POST('/api/activities/seed-gen1401', { section_id: S.sel }); toast(`เพิ่ม ${r.added} รายการ`); render(); }); };
 A.actform = el => {
   const a = el.dataset.id ? S.acts.find(x => x.id === Number(el.dataset.id)) : { type: 'video', published: 1 };
@@ -118,7 +129,7 @@ F.act = f => safe(async () => {
   const body = { type, title: f.title.value, description: f.description.value, week: f.week.value, published: f.published.value, section_id: f.scope.value === 'all' ? null : S.sel, url: f.url ? f.url.value : '' };
   if (CONTENT_TYPES.includes(type)) {
     const cc = textToContent(type, f.gtext.value, { cats: f.cats && f.cats.value, seconds: f.seconds && f.seconds.value });
-    if (type === 'reading' && S.actDraft.a.content) { const keep = Object.fromEntries((S.actDraft.a.content.sections || []).map(x => [x.h, x.img || []])); cc.sections.forEach(x => { x.img = keep[x.h] || []; }); }
+    if (type === 'reading' && S.actDraft.a.content) { const keep = Object.fromEntries((S.actDraft.a.content.sections || []).map(x => [x.h, x])); cc.sections.forEach(x => { const k = keep[x.h] || {}; x.img = k.img || []; x.b = k.b || []; }); if (S.actDraft.a.content.hero) cc.hero = S.actDraft.a.content.hero; }
     body.content = JSON.stringify(cc);
   }
   if (f.file && f.file.files[0]) { toast('กำลังอัปโหลดไฟล์… (ไฟล์ใหญ่อาจใช้เวลาสักครู่)'); body.file = await uploadFile('/api/activities/upload-url', f.file.files[0]); }
