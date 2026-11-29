@@ -327,7 +327,7 @@ SV[''] = async v => {
   const me = sum.me, now = Date.now();
   const due = asg.filter(a => !a.mine && (!a.due_at || a.due_at > now)).slice(0, 4);
   const late = asg.filter(a => !a.mine && a.due_at && a.due_at <= now);
-  const openQ = qz.filter(q => q.attempts_used < q.max_attempts && (!q.close_at || q.close_at > now) && (!q.open_at || q.open_at <= now));
+  const openQ = qz.filter(q => q.category !== 'practice' && q.attempts_used < q.max_attempts && (!q.close_at || q.close_at > now) && (!q.open_at || q.open_at <= now));
   const stat = (ico, cls, big, small) => `<div class="hst"><div class="hico ${cls}">${ico}</div><div><b>${big}</b><span>${small}</span></div></div>`;
   v.innerHTML = `<img class="hbanner" src="img/banner-home.jpg" alt="GEN1401 Classroom เรียนรู้ สนุกไปด้วยกัน สู่โลกดิจิทัล">
   <p class="hhello">สวัสดี <b>${esc(S.me.name)}</b></p>
@@ -335,7 +335,7 @@ SV[''] = async v => {
   ${me.att.pct != null && me.att.pct < sum.grading.riskAttendance ? `<div class="err mt">⚠ การเข้าเรียนของคุณต่ำกว่า ${sum.grading.riskAttendance}% — กรุณาติดต่ออาจารย์ที่ปรึกษา/อาจารย์ผู้สอน</div>` : ''}
   ${late.length ? `<div class="err mt">⏰ มีงานเลยกำหนด ${late.length} ชิ้น: ${late.map(a => esc(a.title)).join(', ')} — <a href="#/assignments">ส่งงาน</a></div>` : ''}
   <div class="hpanels"><section class="hpanel"><header><h3>งานที่ต้องส่ง</h3><span>🔔</span></header><div class="hbody">${due.length ? due.map(a => `<a class="hrow" href="#/assignments/${a.id}"><span class="grow"><b>${esc(a.title)}</b><span class="small mute">กำหนดส่ง ${dt(a.due_at)}</span></span><span class="chev">›</span></a>`).join('') : `<div class="hempty"><img src="img/empty-tasks.jpg" alt=""><b>ไม่มีงานค้าง 🎉</b><p>เยี่ยมมาก! คุณทำได้ดีมาก</p><div class="htip">💡 ตั้งใจเรียนต่อไปนะ 💗</div></div>`}</div></section>
-  <section class="hpanel"><header><h3>📖 แบบทดสอบที่เปิดอยู่</h3><a href="#/quizzes">ดูทั้งหมด →</a></header><div class="hbody">${openQ.length ? openQ.slice(0, 7).map((q, i) => `<a class="hrow" href="#/quizzes"><span class="hn n${i % 7}">${i + 1}</span><span class="grow"><b>${esc(q.title)}</b></span><span class="small mute">⏱ ${q.duration_min} นาที${q.close_at ? ' · ปิด ' + dt(q.close_at) : ''}</span><span class="chev">›</span></a>`).join('') : '<div class="hempty"><b>ไม่มีแบบทดสอบที่เปิดอยู่</b></div>'}</div></section></div>
+  <section class="hpanel"><header><h3>📝 แบบทดสอบที่เปิดอยู่</h3><a href="#/quizzes">ดูทั้งหมด →</a></header><div class="hbody">${openQ.length ? openQ.slice(0, 7).map((q, i) => `<a class="hrow" href="#/quizzes"><span class="hn n${i % 7}">${i + 1}</span><span class="grow"><b>${esc(q.title)}</b></span><span class="small mute">⏱ ${q.duration_min} นาที${q.close_at ? ' · ปิด ' + dt(q.close_at) : ''}</span><span class="chev">›</span></a>`).join('') : '<div class="hempty"><b>ตอนนี้ยังไม่มีแบบทดสอบที่เปิด</b><p>อาจารย์จะเปิดให้ตามกำหนดการ ระหว่างนี้ทบทวนบทเรียนและทำแบบฝึกหัดท้ายบทได้เลย</p><a class="btn sm" href="#/learn">ไปหน้าเรียนรู้ ›</a></div>'}</div></section></div>
   <section class="hpanel mt"><header><h3>📢 ประกาศ</h3><a href="#/checkin">เช็คชื่อเข้าเรียน ›</a></header><div class="hbody">${ann.slice(0, 5).map(a => `<div class="hann"><b>${a.read ? '' : '<span class="chip blue">ใหม่</span> '}${esc(a.title)}</b> <span class="small mute">${dt(a.created_at)}</span><div>${nl2br(a.body)}</div></div>`).join('') || '<div class="hempty"><b>ยังไม่มีประกาศ</b></div>'}</div></section>`;
   ann.filter(a => !a.read).forEach(a => POST(`/api/announcements/${a.id}/read`).catch(() => { }));
 };
