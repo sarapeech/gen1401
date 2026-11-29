@@ -223,3 +223,33 @@ body.stu{--pri:#12306b;--pri-l:#dcecff;--acc:#2f6fe0;--amb:#ffc21a;--line:#d7e6f
 .htip{background:#fff1c4;border-radius:14px;padding:.6rem 1rem;font-weight:600;display:inline-block}
 .hann{margin:.6rem 0}
 @media(max-width:640px){.hbanner{height:150px;object-fit:cover;object-position:16% center}}
+
+/* ===== v3.8 สไตล์เดียวกันทุกหน้า (นักศึกษา + อาจารย์) ===== */
+.phead{display:flex;align-items:center;gap:1rem;background:linear-gradient(100deg,#d9ecff,#bcdcff 60%,#a9d2fb);border-radius:24px;box-shadow:0 4px 14px rgba(30,80,160,.16);padding:.5rem 0 .5rem 1.1rem;margin-bottom:1rem;overflow:hidden;min-height:96px}
+.pico{width:3.4rem;height:3.4rem;flex:none;border-radius:16px;background:#fff;display:grid;place-items:center;font-size:1.9rem;box-shadow:0 3px 8px rgba(30,80,160,.18)}
+.ptxt{flex:1;min-width:0}.ptxt h2{margin:0;font-size:1.5rem;color:#0d2b66;line-height:1.25}.ptxt p{margin:.15rem 0 0;color:#31507f;font-size:.95rem}
+.phead img{height:96px;width:auto;display:block;flex:none;align-self:flex-end;-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%);mask-image:linear-gradient(90deg,transparent,#000 22%)}
+@media(max-width:640px){.phead{min-height:80px;padding-left:.8rem}.phead img{display:none}.ptxt h2{font-size:1.25rem}.pico{width:2.8rem;height:2.8rem;font-size:1.5rem}}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.tw table{min-width:max-content}
+.stu .card{border:0;border-radius:20px;background:rgba(255,255,255,.96);box-shadow:0 3px 10px rgba(30,80,160,.12)}
+.stu h3{color:#12306b}
+.stu .stat{border:0;border-radius:20px;box-shadow:0 3px 10px rgba(30,80,160,.12);background:rgba(255,255,255,.96);border-top:5px solid #2f6fe0}
+.stu .stat:nth-child(4n+2){border-top-color:#7a4fd6}.stu .stat:nth-child(4n+3){border-top-color:#2fa84f}.stu .stat:nth-child(4n+4){border-top-color:#f28b1f}
+.stu .stat b{color:#12306b}
+.stu th{background:#e8f2ff;color:#12306b}
+.stu tbody tr:hover td{background:#f4f9ff}
+.stu .btn{background:#2f6fe0;border-color:#2f6fe0;border-radius:12px}.stu .btn:hover{background:#1f50b3}
+.stu .btn.sec{background:#fff;color:#2f6fe0}.stu .btn.sec:hover{background:#e8f2ff}
+.stu .btn.bad{background:#fff;color:var(--bad)}.stu .btn.bad:hover{background:var(--bad-l)}
+.stu input,.stu select,.stu textarea{border-radius:12px}
+.stu .bar{background:#dcecff}.stu .bar i{background:#2f6fe0}
+.stu .codebox{color:#12306b}
+.stu .note{background:#e1f0ff}
+.stu .q{border-radius:16px;background:#fff}.stu .q .opt.sel{background:#e1f0ff;border-color:#2f6fe0}
+.stu .timer{border-radius:16px}
+.stu .modal{border-radius:22px}
+.tch .top{background:linear-gradient(90deg,#0d2b66,#1c52ad)}
+.proj .phead,.proj .hbanner{display:none}
+@media print{.phead,.hbanner{display:none}body.stu{background:#fff}}
+@media(max-width:480px){.stu .top .brand{font-size:1rem}.stu .top .brand::before{font-size:1.2rem;margin-right:.3rem}.stu .top button{padding:.4rem .8rem}}

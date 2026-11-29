@@ -339,3 +339,23 @@ SV[''] = async v => {
   <section class="hpanel mt"><header><h3>📢 ประกาศ</h3><a href="#/checkin">เช็คชื่อเข้าเรียน ›</a></header><div class="hbody">${ann.slice(0, 5).map(a => `<div class="hann"><b>${a.read ? '' : '<span class="chip blue">ใหม่</span> '}${esc(a.title)}</b> <span class="small mute">${dt(a.created_at)}</span><div>${nl2br(a.body)}</div></div>`).join('') || '<div class="hempty"><b>ยังไม่มีประกาศ</b></div>'}</div></section>`;
   ann.filter(a => !a.read).forEach(a => POST(`/api/announcements/${a.id}/read`).catch(() => { }));
 };
+
+/* =================== หัวหน้าเพจสไตล์เดียวกันทุกหน้า (นักศึกษา + อาจารย์) =================== */
+const PHEAD = {
+  s: { checkin: ['✅', 'เช็คชื่อเข้าเรียน', 'ใส่รหัสที่อาจารย์แจ้งในคาบ เพื่อบันทึกการเข้าเรียน'], assignments: ['📋', 'งานที่ได้รับมอบหมาย', 'ดูรายละเอียดและส่งงานให้ทันกำหนด'], quizzes: ['☑️', 'แบบทดสอบ', 'ทบทวนความรู้และทำแบบทดสอบท้ายบท'], quiz: ['☑️', 'ทำแบบทดสอบ', 'อ่านโจทย์ให้ดี แล้วเลือกคำตอบที่ถูกที่สุด'], project: ['🚀', 'โครงงาน', 'บันทึกความก้าวหน้าและส่งโครงงานของกลุ่ม'], scores: ['⭐', 'คะแนนของฉัน', 'สรุปคะแนนสะสมและเกรดตามเกณฑ์รายวิชา'] },
+  t: { '': ['📊', 'ภาพรวมรายวิชา', 'สรุปสถานะของกลุ่มเรียนที่เลือก'], attendance: ['✅', 'เช็คชื่อ', 'เปิดคาบเรียนและดูสถิติการเข้าเรียน'], session: ['🖥️', 'ห้องเช็คชื่อ', 'แสดงรหัสให้นักศึกษาและติดตามผลแบบเรียลไทม์'], assignments: ['📋', 'งาน', 'สร้างงาน ตรวจ และให้คะแนน'], quizzes: ['☑️', 'แบบทดสอบ', 'สร้างและจัดการแบบทดสอบ'], projects: ['🚀', 'โครงงาน', 'ติดตามความก้าวหน้าโครงงานของนักศึกษา'], grades: ['🏅', 'คะแนน', 'สรุปคะแนนและเกรดทั้งกลุ่ม'], news: ['📢', 'ประกาศ', 'ประกาศข่าวสารถึงนักศึกษา'], settings: ['⚙️', 'ตั้งค่า', 'นักศึกษา เกณฑ์คะแนน และสำรองข้อมูล'], content: ['📚', 'เนื้อหาบทเรียน', 'บทเรียน บัตรคำ เอกสาร สไลด์ และแบบทดสอบท้ายบท'], progress: ['📈', 'ความคืบหน้า', 'ดูว่านักศึกษาเรียนถึงไหนแล้ว'], ai: ['✨', 'ผู้ช่วย AI', 'ช่วยร่างประกาศ ข้อสอบ และตรวจงาน'] }
+};
+function decorateView() {
+  const v = document.getElementById('view');
+  if (!v || !S.me || S.me.must_change || v.querySelector('.phead,.hbanner')) return;
+  const t = isT(), { page } = route();
+  v.querySelectorAll('table').forEach(tb => { if (!tb.parentElement.classList.contains('tw')) { const w = document.createElement('div'); w.className = 'tw'; tb.replaceWith(w); w.appendChild(tb); } });
+  if (!t && (page === '' || page === 'learn')) return;
+  if (t && page === '') { v.insertAdjacentHTML('afterbegin', '<img class="hbanner" src="img/banner-home.jpg" alt="GEN1401 Classroom"><p class="hhello">สวัสดี <b>' + esc(S.me.name) + '</b> — ภาพรวมรายวิชา</p>'); return; }
+  const m = (t ? PHEAD.t : PHEAD.s)[page]; if (!m) return;
+  v.insertAdjacentHTML('afterbegin', `<div class="phead"><div class="pico">${m[0]}</div><div class="ptxt"><h2>${m[1]}</h2><p>${m[2]}</p></div><img src="img/head-chars.jpg" alt=""></div>`);
+}
+{
+  const _render = render;
+  render = async function () { await _render.apply(this, arguments); try { decorateView(); } catch (e) { } };
+}
