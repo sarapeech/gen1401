@@ -102,12 +102,14 @@ async function boot() {
 async function render() {
   clearTimers(); closeModal(); document.body.classList.remove('proj');
   const app = $('#app');
+  document.body.classList.remove('stu');
   if (!S.me) return renderLogin(app);
   if (S.me.must_change) return renderChangePw(app);
   if (isT()) { S.sections = await GET('/api/sections').catch(() => []); if (!S.sections.find(s => s.id === S.sel)) S.sel = S.sections[0] ? S.sections[0].id : null; }
   const { page, args } = route();
   const tabs = isT() ? TEACHER_TABS : STUDENT_TABS;
-  app.innerHTML = `<div class="top"><div class="brand">📘 GEN1401 Classroom</div><div class="who">${esc(S.me.name)}<br><span style="opacity:.8">${isT() ? 'อาจารย์' : 'กลุ่ม ' + esc(S.section ? S.section.code : '-')}</span></div><button data-act="logout">ออกจากระบบ</button></div>
+  document.body.classList.toggle('stu', !isT());
+  app.innerHTML = `<div class="top"><div class="brand"><span class="b1">GEN1401</span> <span class="b2">Classroom</span></div><div class="who">${esc(S.me.name)}<br><span style="opacity:.8">${isT() ? 'อาจารย์' : 'กลุ่ม ' + esc(S.section ? S.section.code : '-')}</span></div><button data-act="logout">ออกจากระบบ</button></div>
   <nav class="tabs">${tabs.map(([k, l]) => `<a href="#/${k}" class="${(page === k || (k === 'attendance' && page === 'session') || (k === 'checkin' && page === 'checkin')) ? 'on' : ''}">${l}</a>`).join('')}</nav>
   <main id="view"><div class="empty">กำลังโหลด…</div></main>`;
   const v = $('#view');
