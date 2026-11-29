@@ -1,7 +1,8 @@
 'use strict';
 /* ===== เวอร์ชัน 2: เนื้อหา/เกม/กิจกรรม + ผู้ช่วย AI ===== */
-const ACT = { video: ['🎬', 'คลิปวิดีโอ'], document: ['📄', 'เอกสารประกอบการสอน'], link: ['🔗', 'ลิงก์/แหล่งเรียนรู้'], match: ['🧩', 'เกมจับคู่'], flash: ['🗂', 'บัตรคำ'], sort: ['🧺', 'เกมจัดหมวดหมู่'], speed: ['⚡', 'ควิซจริง/เท็จ แข่งความเร็ว'] };
+const ACT = { video: ['🎬', 'คลิปวิดีโอ'], document: ['📄', 'เอกสารประกอบการสอน'], link: ['🔗', 'ลิงก์/แหล่งเรียนรู้'], reading: ['📖', 'บทเรียนอ่านในเว็บ'], match: ['🧩', 'เกมจับคู่'], flash: ['🗂', 'บัตรคำ'], sort: ['🧺', 'เกมจัดหมวดหมู่'], speed: ['⚡', 'ควิซจริง/เท็จ แข่งความเร็ว'] };
 const GAMES = ['match', 'flash', 'sort', 'speed'];
+const CONTENT_TYPES = ['reading', ...GAMES];
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 TEACHER_TABS.splice(2, 0, ['content', 'เนื้อหา']);
 TEACHER_TABS.splice(TEACHER_TABS.length - 2, 0, ['ai', '✨ ผู้ช่วย AI']);
@@ -16,6 +17,7 @@ function embedUrl(u) {
   return null;
 }
 function viewer(a) {
+  if (a.type === 'reading') return readingHtml(a.content);
   const file = a.has_file ? FU(`/api/activities/${a.id}/file`) : null, mime = a.file_mime || '';
   if (a.url) { const e = embedUrl(a.url); return (e ? `<div class="vwrap"><iframe src="${esc(e)}" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="${esc(a.title)}"></iframe></div>` : '') + `<p><a class="btn sec" href="${esc(a.url)}" target="_blank" rel="noopener">เปิดลิงก์ในแท็บใหม่ ↗</a></p>`; }
   if (!file) return '';
@@ -35,14 +37,19 @@ const GAME_HELP = {
   sort: ['รายการ | หมวด', 'บรรทัดแรกของช่อง “หมวด” ใส่ชื่อหมวดคั่นด้วยจุลภาค แล้วใส่รายการบรรทัดละ 1 อัน คั่นด้วย | ตามด้วยชื่อหมวดหรือเลขหมวด เช่น\nฟิชชิง | ภัยคุกคาม\nเปิด 2FA | การป้องกัน', '2–5 หมวด'],
   speed: ['ข้อความ | จริง/เท็จ | คำอธิบาย', 'บรรทัดละ 1 ข้อ เช่น\nควรใช้รหัสผ่านเดียวกันทุกเว็บ | เท็จ | ควรใช้รหัสผ่านไม่ซ้ำกัน', 'อย่างน้อย 2 ข้อ']
 };
+function readingHtml(c) {
+  return ((c && c.sections) || []).map(x => `<div class="rd">${x.h ? `<h3>${esc(x.h)}</h3>` : ''}${(x.p || []).map(t => /^• /.test(t) ? `<p class="rdb">${esc(t)}</p>` : `<p>${esc(t)}</p>`).join('')}${(x.img || []).map(i => `<figure class="rdf"><img src="${esc(i[0])}" alt="${esc(i[1])}" loading="lazy" onerror="this.closest('figure').remove()"><figcaption>${esc(i[1])}</figcaption></figure>`).join('')}</div>`).join('');
+}
 function contentToText(type, c) {
   if (!c) return '';
+  if (type === 'reading') return c.sections.map(x => `## ${x.h}\n${x.p.join('\n')}`).join('\n\n');
   if (type === 'match') return c.pairs.map(p => `${p.a} | ${p.b}`).join('\n');
   if (type === 'flash') return c.cards.map(p => `${p.front} | ${p.back}`).join('\n');
   if (type === 'sort') return c.items.map(i => `${i.text} | ${c.categories[i.cat]}`).join('\n');
   if (type === 'speed') return c.items.map(i => `${i.text} | ${i.answer ? 'จริง' : 'เท็จ'} | ${i.explain || ''}`).join('\n');
 }
 function textToContent(type, text, extra) {
+  if (type === 'reading') return { sections: String(text).split(/^## /m).map(b => b.trim()).filter(Boolean).map(b => { const L = b.split('\n').map(x => x.trim()).filter(Boolean); return { h: L[0], p: L.slice(1) }; }) };
   const L = splitL(text).map(pipe);
   if (type === 'match') return { pairs: L.filter(x => x[0] && x[1]).map(x => ({ a: x[0], b: x[1] })) };
   if (type === 'flash') return { cards: L.filter(x => x[0] && x[1]).map(x => ({ front: x[0], back: x[1] })) };
@@ -57,12 +64,13 @@ function textToContent(type, text, extra) {
 TV.content = async v => {
   if (!S.sel) { v.innerHTML = noSection(); return; }
   const list = await GET('/api/activities?section=' + S.sel); S.acts = list;
-  v.innerHTML = `<div class="row sp"><h2>เนื้อหาและกิจกรรมการเรียนรู้</h2><div class="row">${secSelect()}<button class="btn sec" data-act="actseed">📚 สร้างโครง 7 บท (ลิงก์ Drive)</button><button class="btn" data-act="actform">+ เพิ่มเนื้อหา/กิจกรรม</button></div></div>
+  v.innerHTML = `<div class="row sp"><h2>เนื้อหาและกิจกรรมการเรียนรู้</h2><div class="row">${secSelect()}<button class="btn sec" data-act="actpack">📚 นำเข้าเนื้อหา 7 บท + แบบทดสอบ</button><button class="btn" data-act="actform">+ เพิ่มเนื้อหา/กิจกรรม</button></div></div>
   <div class="note">นักศึกษาเข้าดูคลิป เอกสารประกอบการสอน ลิงก์ และเล่นเกมได้ในแท็บ “เรียนรู้” · กิจกรรมที่เลือก “ทุกกลุ่ม” จะแสดงให้ทุกกลุ่มเรียน · เกมและแบบฝึกหัดเป็นการฝึก ไม่นับคะแนนเข้าเกรดโดยอัตโนมัติ (ส่วนแบบทดสอบที่นับคะแนนอยู่ในแท็บแบบทดสอบ)</div>
   <div class="card flat"><div class="tw"><table><tr><th>สัปดาห์</th><th>เนื้อหา/กิจกรรม</th><th>ชนิด</th><th class="n">ทำแล้ว</th><th class="n">คะแนนเกมเฉลี่ย</th><th>สถานะ</th><th></th></tr>
   ${list.map(a => `<tr><td>${a.week || '–'}</td><td><b>${esc(a.title)}</b>${a.section_id ? '' : ' <span class="chip">ทุกกลุ่ม</span>'}<div class="small mute">${esc(a.file_name || a.url || '')}</div></td><td>${ACT[a.type][0]} ${ACT[a.type][1]}</td><td class="n">${a.done}/${a.total}</td><td class="n">${a.avg == null ? '–' : f1(a.avg)}</td><td><span class="chip ${a.published ? 'ok' : ''}">${a.published ? 'เผยแพร่' : 'ฉบับร่าง'}</span></td>
   <td class="nowrap"><button class="btn sm" data-act="actprog" data-id="${a.id}">ความคืบหน้า</button> <button class="btn sm sec" data-act="actform" data-id="${a.id}">แก้ไข</button> <button class="btn sm bad" data-act="actdel" data-id="${a.id}">ลบ</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">ยังไม่มีเนื้อหา กด “เพิ่มเนื้อหา/กิจกรรม”</td></tr>'}</table></div></div>`;
 };
+A.actpack = () => { if (confirm('นำเข้าเนื้อหาบทที่ 1–7 ให้กลุ่มที่เลือก: ลิงก์เอกสาร/สไลด์ + บทเรียนอ่านในเว็บ + บัตรคำ + แบบทดสอบท้ายบท (แบบฝึกหัด ไม่นับคะแนน)\nรายการที่มีชื่อซ้ำจะไม่ถูกเพิ่มซ้ำ')) safe(async () => { const r = await POST('/api/activities/import-pack', { section_id: S.sel }); toast(`เพิ่มแล้ว: บทเรียน ${r.reading} · บัตรคำ ${r.cards} · แบบทดสอบ ${r.quizzes} · ลิงก์ไฟล์ ${r.links}`); render(); }); };
 A.actseed = () => { if (confirm('เพิ่มเอกสารประกอบการสอนและสไลด์ 7 บท (เป็นลิงก์ไปยังไฟล์ใน Drive ของรายวิชา) ให้กลุ่มที่เลือก?\nรายการที่มีชื่อซ้ำจะไม่ถูกเพิ่มซ้ำ')) safe(async () => { const r = await POST('/api/activities/seed-gen1401', { section_id: S.sel }); toast(`เพิ่ม ${r.added} รายการ`); render(); }); };
 A.actform = el => {
   const a = el.dataset.id ? S.acts.find(x => x.id === Number(el.dataset.id)) : { type: 'video', published: 1 };
@@ -86,6 +94,7 @@ function drawActBody(type) {
     ${type === 'video' ? '<div class="small mute">คลิปไฟล์ใหญ่แนะนำให้อัปโหลดขึ้น YouTube (ไม่ระบุรายการ) แล้ววางลิงก์ เพื่อประหยัดพื้นที่และให้เล่นได้ลื่นบนมือถือ</div>' : ''}`;
     return;
   }
+  if (type === 'reading') { const c = a.type === type ? a.content : null; box.innerHTML = `<label>เนื้อหาบทเรียน <span class="mute">(ขึ้นบรรทัดใหม่ด้วย ## ตามด้วยหัวข้อ · บรรทัดถัดไปเป็นย่อหน้า · ขึ้นต้นด้วย "• " เพื่อทำเป็นข้อย่อย)</span></label><textarea name="gtext" style="min-height:260px" placeholder="## หัวข้อ&#10;ย่อหน้าที่ 1&#10;• ข้อย่อย">${esc(contentToText('reading', c))}</textarea>`; return; }
   const h = GAME_HELP[type], c = a.type === type ? a.content : null;
   box.innerHTML = `<div class="note"><b>✨ ให้ AI ร่างเกมนี้</b>
   <div class="grid g2"><div><label>หัวข้อ/เนื้อหา</label><input id="aig-topic" placeholder="เช่น บทที่ 4 ภัยไซเบอร์"></div><div><label>เอกสารอ้างอิง (ไม่บังคับ)</label><select id="aig-act"><option value="">— ไม่ใช้ —</option>${docs.map(x => `<option value="${x.id}">${esc(x.title)}</option>`).join('')}</select></div></div>
@@ -106,7 +115,11 @@ A.aigame = el => safe(async () => {
 F.act = f => safe(async () => {
   const type = f.type.value;
   const body = { type, title: f.title.value, description: f.description.value, week: f.week.value, published: f.published.value, section_id: f.scope.value === 'all' ? null : S.sel, url: f.url ? f.url.value : '' };
-  if (GAMES.includes(type)) body.content = JSON.stringify(textToContent(type, f.gtext.value, { cats: f.cats && f.cats.value, seconds: f.seconds && f.seconds.value }));
+  if (CONTENT_TYPES.includes(type)) {
+    const cc = textToContent(type, f.gtext.value, { cats: f.cats && f.cats.value, seconds: f.seconds && f.seconds.value });
+    if (type === 'reading' && S.actDraft.a.content) { const keep = Object.fromEntries((S.actDraft.a.content.sections || []).map(x => [x.h, x.img || []])); cc.sections.forEach(x => { x.img = keep[x.h] || []; }); }
+    body.content = JSON.stringify(cc);
+  }
   if (f.file && f.file.files[0]) { toast('กำลังอัปโหลดไฟล์… (ไฟล์ใหญ่อาจใช้เวลาสักครู่)'); body.file = await uploadFile('/api/activities/upload-url', f.file.files[0]); }
   if (f.dataset.id) await api('PUT', '/api/activities/' + f.dataset.id, body); else await api('POST', '/api/activities', body);
   toast('บันทึกแล้ว'); render();

@@ -419,12 +419,14 @@ TV.settings = async v => {
   <div class="card flat"><h3 style="padding:1rem 1rem 0">นักศึกษาในกลุ่มที่เลือก (${st.length})</h3><div class="tw"><table><tr><th>รหัส</th><th>ชื่อ</th><th>รหัสผ่าน</th><th></th></tr>${st.map(s => `<tr><td>${esc(s.code)}</td><td>${esc(s.name)}</td><td>${s.must_change ? '<span class="chip warn">ยังไม่เปลี่ยน</span>' : '<span class="chip ok">เปลี่ยนแล้ว</span>'}</td><td class="nowrap"><button class="btn sm sec" data-act="resetpw" data-id="${s.id}">รีเซ็ตรหัสผ่าน</button> <button class="btn sm bad" data-act="delstu" data-id="${s.id}">ลบ</button></td></tr>`).join('')}</table></div></div>
   ${schemeForm('obe68')}${schemeForm('tqf3')}
   <div id="aiset"></div>
+  <div class="card"><h3>ชื่อของฉัน (แสดงที่มุมขวาบน)</h3><form data-form="profile" class="row"><input name="name" value="${esc(S.me.name)}" maxlength="100" required style="max-width:360px"><button class="btn" type="submit">บันทึกชื่อ</button></form></div>
   <div class="card"><h3>ข้อมูลรายวิชา (ใช้เป็นหัวรายงานที่พิมพ์)</h3><form data-form="course" class="grid g2">${[['org','หน่วยงาน/มหาวิทยาลัย'],['code','รหัสวิชา'],['name','ชื่อวิชา'],['term','ภาคเรียน เช่น 2/2569'],['teacher','อาจารย์ผู้สอน']].map(([k,l]) => `<div><label>${l}</label><input name="${k}" value="${esc(course[k])}"></div>`).join('')}<div style="align-self:end"><button class="btn" type="submit">บันทึก</button></div></form></div>
   <div class="card"><h3>สำรอง / กู้คืนข้อมูลทั้งระบบ (ไฟล์ JSON)</h3><p class="small mute">ระบบฟรีไม่มีการสำรองอัตโนมัติ — แนะนำให้ดาวน์โหลดไฟล์สำรองเป็นระยะ (เช่น ทุกสัปดาห์และก่อนสอบ) ไฟล์มีรายชื่อ รหัสนักศึกษา และคะแนน จึง<b>ต้องเก็บเป็นความลับ</b> ไฟล์แนบ (เอกสาร/งานที่ส่ง) ไม่รวมอยู่ในไฟล์สำรอง และคีย์ AI ไม่ถูกรวม</p>
   <div class="row"><a class="btn sec" href="${FU('/api/backup')}">⬇ ดาวน์โหลดไฟล์สำรอง (.json)</a><label class="btn bad" style="cursor:pointer">⬆ กู้คืนจากไฟล์สำรอง<input type="file" accept=".json,application/json" data-act="restorefile" style="display:none"></label></div><div id="restoremsg"></div></div>
   <div class="card"><h3>เพิ่มอาจารย์ผู้สอนร่วม</h3><form data-form="teacher" class="grid g2"><div><label>รหัสผู้ใช้</label><input name="code" required></div><div><label>ชื่อ</label><input name="name" required></div><div><label>รหัสผ่านเริ่มต้น (≥ 8 ตัว)</label><input name="pw" type="password" minlength="8" required></div><div style="align-self:end"><button class="btn" type="submit">เพิ่มอาจารย์</button></div></form></div>`;
   if (window.drawAiSettings) window.drawAiSettings($('#aiset'));
 };
+F.profile = f => safe(async () => { const r = await PUT('/api/profile', { name: f.name.value }); S.me.name = r.name; toast('บันทึกชื่อแล้ว'); render(); });
 F.course = f => safe(async () => { await PUT('/api/course', Object.fromEntries(new FormData(f))); toast('บันทึกข้อมูลรายวิชาแล้ว'); });
 A.restorefile = el => safe(async () => {
   const file = el.files[0]; el.value = ''; if (!file) return;
