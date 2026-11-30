@@ -314,3 +314,7 @@ html,body{overflow-x:hidden}
 .bpanel a{display:flex;gap:.6rem;padding:.65rem 1rem;color:#12306b;text-decoration:none;border-top:1px solid #edf3fc;font-size:.88rem}.bpanel a:hover{background:#f4f9ff}
 .bpanel .bempty{padding:1.1rem;text-align:center;color:var(--mute)}
 @media(max-width:640px){.pbtn .pname,.pbtn .car{display:none}.top .pbtn{padding:.2rem}.pdrop{right:-.2rem}.bellwrap .bpanel{position:fixed;left:.5rem;right:.5rem;top:3.6rem;width:auto}}
+
+/* v3.18 ตารางเนื้อหา: ย่อลิงก์ยาวเป็น … และให้ปุ่มจัดการไม่ล้นขอบขวา */
+.tw td>b+.small.mute,.tw td>.chip+.small.mute{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tw td.nowrap{white-space:normal;min-width:150px}
