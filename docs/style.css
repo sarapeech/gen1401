@@ -318,3 +318,6 @@ html,body{overflow-x:hidden}
 /* v3.18 ตารางเนื้อหา: ย่อลิงก์ยาวเป็น … และให้ปุ่มจัดการไม่ล้นขอบขวา */
 .tw td>b+.small.mute,.tw td>.chip+.small.mute{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tw td.nowrap{white-space:normal;min-width:150px}
+
+/* v3.19 ฝั่งอาจารย์ใช้พื้นที่จอกว้างมากขึ้น (นักศึกษาคงเดิม) */
+body.tch main{max-width:1440px}
