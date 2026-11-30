@@ -363,3 +363,15 @@ body.tch main{max-width:1440px}
   body.stu:not(.proj) #app>main{grid-column:2;grid-row:2;width:100%}
   .lside{top:5rem}
 }
+/* v3.26 จัดสมดุลจอกว้าง: เมนู+เนื้อหาเป็นกลุ่มเดียว อยู่กึ่งกลาง */
+@media(min-width:1000px){
+  body.stu{--mx:1180px}body.stu.tch{--mx:1380px}
+  body.stu:not(.proj) #app{grid-template-columns:minmax(.9rem,1fr) 250px minmax(0,var(--mx)) minmax(.9rem,1fr);column-gap:1.25rem}
+  .stu nav.tabs{grid-column:2;margin:.9rem 0;top:70px}
+  body.stu:not(.proj) #app>main{grid-column:3;max-width:none;margin:0;padding:.9rem 0 2rem}
+  body.stu:not(.proj) #app>.top{padding-left:max(1rem,calc((100vw - 250px - var(--mx) - 1.25rem)/2));padding-right:max(1rem,calc((100vw - 250px - var(--mx) - 1.25rem)/2))}
+}
+@media(min-width:1000px) and (max-width:1500px){
+  body.stu:not(.proj) #app{column-gap:1rem}
+  body.stu:not(.proj) #app>main{padding-right:.9rem}
+}
