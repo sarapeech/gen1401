@@ -325,3 +325,25 @@ body.tch main{max-width:1440px}
 /* v3.20 ภาพสรุปโจทย์โครงงาน */
 .pbrief{display:block;margin:.8rem auto 1rem;max-width:780px;border-radius:18px;overflow:hidden;box-shadow:0 6px 22px rgba(30,80,160,.2)}
 .pbrief img{display:block;width:100%;height:auto}
+
+/* v3.23 การ์ด "สัปดาห์นี้" */
+.wkcard{background:linear-gradient(135deg,#fff 0%,#eaf3ff 100%);border-radius:22px;padding:1rem 1.1rem 1rem;margin:.6rem 0 1rem;box-shadow:0 4px 18px rgba(30,80,160,.14);border:1px solid #d6e6fb}
+.wkhead{display:flex;align-items:center;gap:.7rem;margin-bottom:.7rem}
+.wkhead small{color:#2b6cd4;font-weight:700;letter-spacing:.02em}
+.wkhead h3{margin:.1rem 0 0;font-size:1.15rem;line-height:1.35}
+.wkpin{font-size:1.8rem;background:#fff;border-radius:16px;width:3rem;height:3rem;display:grid;place-items:center;box-shadow:0 2px 8px rgba(30,80,160,.15);flex:none}
+.wksteps{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem}
+.wkstep{display:flex;align-items:center;gap:.6rem;background:#fff;border:2px solid #cfe0f7;border-radius:16px;padding:.75rem .8rem;text-decoration:none;color:inherit;transition:.15s;min-width:0}
+.wkstep:hover{border-color:#2b6cd4;transform:translateY(-2px);box-shadow:0 6px 14px rgba(30,80,160,.16)}
+.wkstep .grow{display:flex;flex-direction:column;min-width:0}
+.wkstep b{font-size:1rem;overflow-wrap:anywhere}
+.wkstep .small{color:#5a6b85}
+.wkn{width:1.6rem;height:1.6rem;border-radius:50%;background:#2b6cd4;color:#fff;display:grid;place-items:center;font-weight:700;font-size:.85rem;flex:none}
+.wkico{font-size:1.7rem;flex:none}
+.wkstep.ok{border-color:#9fdcb4;background:#f2fbf5}.wkstep.ok .wkn{background:#1f9d55}
+.wkstep.late{border-color:#f3b2b2;background:#fff5f5}.wkstep.late .wkn{background:#c62828}
+.wkroad{display:flex;gap:.3rem;margin:.9rem 0 .4rem;overflow-x:auto;padding-bottom:.2rem}
+.wkdot{flex:1 0 1.9rem;min-width:1.9rem;height:1.9rem;border-radius:50%;display:grid;place-items:center;font-size:.8rem;font-weight:700;background:#e3ecf8;color:#7b8ba3}
+.wkdot.past{background:#1f9d55;color:#fff}
+.wkdot.now{background:#2b6cd4;color:#fff;box-shadow:0 0 0 4px rgba(43,108,212,.25);transform:scale(1.15)}
+@media(max-width:760px){.wksteps{grid-template-columns:1fr}.wkhead h3{font-size:1.02rem}}

@@ -227,7 +227,7 @@ SV.learn = async (v, [id]) => {
     const rd = items.find(a => a.type === 'reading');
     const title = n ? (rd ? rd.title.replace(/^📖\s*บทเรียน\s*/, '') : 'บทที่ ' + n) : 'เอกสารและกิจกรรมทั่วไป';
     const kind = a => a.type === 'reading' ? 'reading' : a.type === 'flash' ? 'flash' : /สไลด์/.test(a.title) ? 'slide' : ['document', 'link'].includes(a.type) ? 'doc' : 'game';
-    const stepName = a => a.type === 'reading' ? 'อ่านบทเรียน' : a.type === 'flash' ? 'ทบทวนบัตรคำ' : esc(a.title.replace(/^บทที่\s*\d+\s*[^—]*—\s*/, '').replace(/^[🗂📖]\s*/, ''));
+    const stepName = a => a.type === 'reading' ? (/^📖/.test(a.title) ? 'อ่านบทเรียน' : esc(a.title.replace(/^[🛠️🗂📖\s]+/u, '').replace(/^บทที่\s*\d+\s*(\(ต่อ\))?\s*/, ''))) : a.type === 'flash' ? 'ทบทวนบัตรคำ' : esc(a.title.replace(/^บทที่\s*\d+\s*[^—]*—\s*/, '').replace(/^[🗂📖]\s*/, ''));
     const steps = items.map(a => `<a class="mstep t-${kind(a)} ${isDone(a) ? 'ok' : ''}" href="#/learn/${a.id}"><span class="ico">${isDone(a) ? '✅' : ACT[a.type][0]}</span><span class="grow"><b>${stepName(a)}</b><span class="small mute">${ACT[a.type][1]}${a.progress && a.progress.best != null ? ' · ' + a.progress.best + '%' : ''}</span></span></a>`).join('') + (n ? '<a class="mstep t-quiz" href="#/quizzes"><span class="ico">📝</span><span class="grow"><b>ทำแบบทดสอบท้ายบท</b><span class="small mute">ไปที่แท็บแบบทดสอบ</span></span></a>' : '');
     return `<div class="mission ${full ? 'done' : ''}" data-n="${n}"><div class="mhead"><div class="mnum c${((n || 1) - 1) % 7}">${n ? n : '★'}</div><h3>${n ? 'ภารกิจที่ ' + n + ' · ' : ''}${esc(title)}</h3><div class="mprog"><div class="bar"><i style="width:${pct(cd, cc.length)}%"></i></div><span class="small">${full ? '🎉 ' : ''}${cd}/${cc.length} ขั้น</span></div></div><div class="msteps">${steps}</div></div>`;
   }).join('');
@@ -466,3 +466,45 @@ F.pw2 = async f => {
   try { await POST('/api/password', { old: f.old.value, next: f.next.value }); closeModal(); toast('เปลี่ยนรหัสผ่านแล้ว'); }
   catch (e) { $('#perr2').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 };
+
+/* =================== v3.23 STUDENT: การ์ด "สัปดาห์นี้" + เส้นทาง 16 สัปดาห์ =================== */
+const _homeV322 = SV[''];
+SV[''] = async v => {
+  await _homeV322(v);
+  try { await weekCard(v); } catch (e) { }
+};
+async function weekCard(v) {
+  const [ss, acts, asg] = await Promise.all([GET('/api/class-sessions'), GET('/api/activities'), GET('/api/assignments')]);
+  const cur = Math.min(16, Math.max(1, ss.reduce((m, s) => Math.max(m, Number(s.week) || 0), 0) || 1));
+  const topic = TOPICS[cur] || '';
+  const chapN = ((/บทที่\s*(\d+)/.exec(topic) || [])[1]) || null;
+  const isLab = /ปฏิบัติการ|กรณีศึกษา/.test(topic);
+  const isProj = cur >= 15;
+  const readingOf = n => acts.find(a => a.type === 'reading' && /^📖/.test(a.title) && new RegExp('บทที่\\s*' + n + '\\b').test(a.title));
+  const workshop = acts.find(a => a.type === 'reading' && /เวิร์กชอป โครงงานสร้างรายได้/.test(a.title));
+  const rd = chapN ? readingOf(chapN) : null;
+  const doneOf = a => !!(a && a.progress && a.progress.done);
+  const now = Date.now();
+  const nextAsg = asg.filter(a => !a.mine).sort((x, y) => (x.due_at || 9e15) - (y.due_at || 9e15))[0];
+  const dueTxt = a => a && a.due_at ? 'กำหนดส่ง ' + dt(a.due_at) : 'ยังไม่กำหนดวันส่ง';
+  const step = (n, ico, title, sub, href, st) => `<a class="wkstep ${st || ''}" href="${href}"><span class="wkn">${n}</span><span class="wkico">${ico}</span><span class="grow"><b>${title}</b><span class="small">${sub}</span></span><span class="chev">›</span></a>`;
+  const learnHref = rd ? '#/learn/' + rd.id : '#/learn';
+  const s1 = isProj ? step(1, '📊', 'สรุปผลโครงงานของคุณ', 'รายได้ ตัวเลขการเข้าถึง สิ่งที่เรียนรู้', '#/project', '')
+    : step(1, '📖', isLab ? 'ทบทวนบทเรียน' : 'อ่านบทเรียน', rd ? (doneOf(rd) ? 'ทำแล้ว ✓' : 'ยังไม่ได้อ่าน · ใช้เวลาไม่นาน') : 'เปิดเมนู "เรียนรู้"', learnHref, doneOf(rd) ? 'ok' : '');
+  const doHref = cur === 6 && workshop ? '#/learn/' + workshop.id : (isProj ? '#/project' : learnHref);
+  const doTitle = cur === 6 ? 'ทำเวิร์กชอปโครงงานสร้างรายได้' : isProj ? 'เตรียมนำเสนอและรายงาน' : isLab ? 'ทำปฏิบัติการในคาบ' : 'เล่นเกม/ทบทวนบัตรคำ';
+  const doSub = cur === 6 ? 'ทำตามใบงาน 6 ขั้น แล้วบันทึกหลักฐานในเมนู "โครงงาน"' : isProj ? 'ตามหัวข้อในหน้า "โครงงาน"' : isLab ? 'ทำตามใบงานในบทเรียน' : 'จำให้ได้ก่อนเข้าคาบถัดไป';
+  const s2 = step(2, cur === 6 ? '🛠️' : isProj ? '🎤' : '✍️', doTitle, doSub, doHref, cur === 6 && doneOf(workshop) ? 'ok' : '');
+  const s3 = nextAsg ? step(3, '📤', 'ส่งงาน: ' + esc(nextAsg.title), dueTxt(nextAsg), '#/assignments/' + nextAsg.id, nextAsg.due_at && nextAsg.due_at < now ? 'late' : '')
+    : step(3, '🎉', 'ไม่มีงานค้าง', 'เยี่ยมมาก! รอประกาศงานใหม่ได้เลย', '#/assignments', 'ok');
+  const dots = Array.from({ length: 16 }, (_, i) => {
+    const n = i + 1, st = n < cur ? 'past' : n === cur ? 'now' : '';
+    return `<span class="wkdot ${st}" title="สัปดาห์ ${n}: ${esc(TOPICS[n] || '')}">${n < cur ? '✓' : n}</span>`;
+  }).join('');
+  const html = `<section class="wkcard"><div class="wkhead"><div class="wkpin">📍</div><div class="grow"><small>สัปดาห์นี้</small><h3>สัปดาห์ที่ ${cur} · ${esc(topic)}</h3></div></div>
+  <div class="wksteps">${s1}${s2}${s3}</div>
+  <div class="wkroad" aria-label="เส้นทาง 16 สัปดาห์">${dots}</div>
+  <div class="small mute">แสดงสัปดาห์ตามคาบล่าสุดที่อาจารย์เปิดเช็คชื่อ</div></section>`;
+  const hello = v.querySelector('.hhello');
+  if (hello) hello.insertAdjacentHTML('afterend', html); else v.insertAdjacentHTML('afterbegin', html);
+}
