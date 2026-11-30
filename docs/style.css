@@ -280,7 +280,8 @@ body.stu{--pri:#12306b;--pri-l:#dcecff;--acc:#2f6fe0;--amb:#ffc21a;--line:#d7e6f
 .hbwrap .hteach img{border-radius:0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent),linear-gradient(180deg,transparent,#000 12%);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent),linear-gradient(180deg,transparent,#000 12%);mask-composite:intersect}
 .hbwrap .hteach .tr{position:relative;z-index:2}
 /* v3.15 ตารางกว้างต้องเลื่อนอยู่ในกรอบ ไม่ดันทั้งหน้า */
-#view,main,.card{min-width:0;max-width:100%}
+main,.card{min-width:0}
+.card{max-width:100%}
 .card.flat{overflow:hidden}
 .tw{display:block;width:100%;max-width:100%;overflow-x:auto}
 html,body{overflow-x:hidden}
