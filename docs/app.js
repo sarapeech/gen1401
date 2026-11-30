@@ -570,7 +570,8 @@ F.noop = () => { };
 SV.project = async v => {
   const d = await GET('/api/project'); const p = d.project || {};
   const tot = d.logs.reduce((a, l) => a + (l.income || 0), 0);
-  v.innerHTML = `<h2>โครงงานสร้างรายได้</h2><p class="mute">วางแผนและรายงานความคืบหน้าของโครงงานสร้างรายได้บนฐานเศรษฐกิจดิจิทัล (สัปดาห์ 5–14 รายงาน · สัปดาห์ 15–16 นำเสนอ)</p>
+  v.innerHTML = `<h2>โครงงานสร้างรายได้</h2><p class="mute">วางแผนและรายงานความคืบหน้าของโครงงานสร้างรายได้บนฐานเศรษฐกิจดิจิทัล (ลงชื่อโครงงานภายในสัปดาห์ 7 · บันทึกทุกสัปดาห์ · สัปดาห์ 15 นำเสนอ)</p>
+  <a class="pbrief" href="img/project-brief.jpg?v=320" target="_blank" rel="noopener"><img src="img/project-brief.jpg?v=320" alt="สรุปโจทย์และกำหนดการโครงงานสร้างรายได้" loading="lazy"></a>
   ${p.teacher_comment ? `<div class="note"><b>ความเห็นอาจารย์:</b> ${nl2br(p.teacher_comment)}</div>` : ''}
   <div class="card"><form data-form="proj"><label>ชื่อโครงงาน</label><input name="title" required value="${esc(p.title || '')}">
   <label>รายละเอียด / กลุ่มลูกค้า / สินค้า-บริการ</label><textarea name="description">${esc(p.description || '')}</textarea>

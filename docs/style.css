@@ -321,3 +321,7 @@ html,body{overflow-x:hidden}
 
 /* v3.19 ฝั่งอาจารย์ใช้พื้นที่จอกว้างมากขึ้น (นักศึกษาคงเดิม) */
 body.tch main{max-width:1440px}
+
+/* v3.20 ภาพสรุปโจทย์โครงงาน */
+.pbrief{display:block;margin:.8rem auto 1rem;max-width:780px;border-radius:18px;overflow:hidden;box-shadow:0 6px 22px rgba(30,80,160,.2)}
+.pbrief img{display:block;width:100%;height:auto}
