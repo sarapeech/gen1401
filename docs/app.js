@@ -575,15 +575,17 @@ SV.project = async v => {
   ${p.teacher_comment ? `<div class="note"><b>ความเห็นอาจารย์:</b> ${nl2br(p.teacher_comment)}</div>` : ''}
   <div class="card"><form data-form="proj"><label>ชื่อโครงงาน</label><input name="title" required value="${esc(p.title || '')}">
   <label>รายละเอียด / กลุ่มลูกค้า / สินค้า-บริการ</label><textarea name="description">${esc(p.description || '')}</textarea>
-  <div class="grid g2"><div><label>ช่องทาง (TikTok, Facebook, Shopee ฯลฯ)</label><input name="channel" value="${esc(p.channel || '')}"></div><div><label>เป้าหมายรายได้ (บาท)</label><input name="target" type="number" min="0" value="${p.target_income ?? ''}"></div></div>
+  <div class="grid g2"><div><label>ช่องทาง (TikTok, Facebook, Shopee ฯลฯ)</label><input name="channel" value="${esc(p.channel || '')}"></div><div><label>เป้าหมายรายได้ (บาท)</label><input name="target" type="text" inputmode="decimal" autocomplete="off" value="${p.target_income ?? ''}"></div></div>
   <label>สมาชิกกลุ่ม (ถ้ามี)</label><input name="team" value="${esc(p.team || '')}"><button class="btn mt" type="submit">บันทึกโครงงาน</button></form></div>
   ${p.title ? `<div class="card"><div class="row sp"><h3>บันทึกความคืบหน้า</h3><span class="chip ok">รายได้รวม ${f1(tot)} บาท</span></div>
-  <form data-form="plog"><div class="grid g2"><div><label>สัปดาห์ที่</label><input name="week" type="number" min="1" max="16"></div><div><label>รายได้ที่ได้รับ (บาท)</label><input name="income" type="number" min="0" value="0"></div></div>
+  <form data-form="plog"><div class="grid g2"><div><label>สัปดาห์ที่</label><input name="week" type="text" inputmode="numeric" autocomplete="off" placeholder="1–16"></div><div><label>รายได้ที่ได้รับ (บาท)</label><input name="income" type="text" inputmode="decimal" autocomplete="off" value="0"></div></div>
   <label>ทำอะไรไปบ้าง</label><textarea name="text" required style="min-height:70px"></textarea><label>ลิงก์หลักฐานผลงาน (ไม่บังคับ)</label><input name="link" type="url" placeholder="https://"><button class="btn mt" type="submit">เพิ่มบันทึก</button></form>
   ${d.logs.map(l => `<div class="q mt"><div class="row sp"><span class="small mute">สัปดาห์ ${l.week || '-'} · ${dt(l.created_at)} · ${l.income} บาท</span><button class="btn sm bad" data-act="dellog" data-id="${l.id}">ลบ</button></div>${nl2br(l.text)}${l.link ? `<div><a href="${esc(l.link)}" target="_blank" rel="noopener">${esc(l.link)}</a></div>` : ''}</div>`).join('')}</div>` : ''}`;
 };
-F.proj = f => safe(async () => { await PUT('/api/project', { title: f.title.value, description: f.description.value, channel: f.channel.value, team: f.team.value, target_income: f.target.value, status: 'draft' }); toast('บันทึกแล้ว'); render(); });
-F.plog = f => safe(async () => { await POST('/api/project/logs', { week: f.week.value, income: f.income.value, text: f.text.value, link: f.link.value }); toast('เพิ่มบันทึกแล้ว'); render(); });
+/* แปลงตัวเลขไทย/ช่องว่าง/คอมมา ให้เป็นตัวเลข (รองรับคีย์บอร์ดไทย) */
+const numTH = v => { const t = String(v ?? '').replace(/[๐-๙]/g, d => String(d.charCodeAt(0) - 0x0E50)).replace(/[,\s]/g, '').replace(/บาท/g, ''); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : (t === '' ? null : NaN); };
+F.proj = f => safe(async () => { const tg = numTH(f.target.value); if (Number.isNaN(tg)) throw new Error('เป้าหมายรายได้ต้องเป็นตัวเลข เช่น 5000'); await PUT('/api/project', { title: f.title.value, description: f.description.value, channel: f.channel.value, team: f.team.value, target_income: tg == null ? 0 : tg, status: 'draft' }); toast('บันทึกแล้ว'); render(); });
+F.plog = f => safe(async () => { const wk = numTH(f.week.value), inc = numTH(f.income.value); if (wk != null && (Number.isNaN(wk) || wk < 1 || wk > 16)) throw new Error('สัปดาห์ที่ต้องเป็นตัวเลข 1–16'); if (Number.isNaN(inc)) throw new Error('รายได้ต้องเป็นตัวเลข เช่น 150 (ถ้ายังไม่มีรายได้ใส่ 0)'); await POST('/api/project/logs', { week: wk == null ? '' : wk, income: inc == null ? 0 : inc, text: f.text.value, link: f.link.value }); toast('เพิ่มบันทึกแล้ว'); render(); });
 A.dellog = el => { if (confirm('ลบบันทึกนี้?')) safe(async () => { await DEL('/api/project/logs/' + el.dataset.id); render(); }); };
 
 SV.scores = async v => {
