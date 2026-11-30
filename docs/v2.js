@@ -330,7 +330,7 @@ SV[''] = async v => {
   const openQ = qz.filter(q => q.category !== 'practice' && q.attempts_used < q.max_attempts && (!q.close_at || q.close_at > now) && (!q.open_at || q.open_at <= now));
   const stat = (ico, cls, big, small) => `<div class="hst"><div class="hico ${cls}">${ico}</div><div><b>${big}</b><span>${small}</span></div></div>`;
   v.innerHTML = `<img class="hbanner" src="img/banner-home.jpg" alt="GEN1401 Classroom เรียนรู้ สนุกไปด้วยกัน สู่โลกดิจิทัล">
-  <p class="hhello">สวัสดี <b>${esc(S.me.name)}</b></p>
+  <div class="hmeta"><p class="hhello">สวัสดี <b>${esc(S.me.name)}</b></p><div class="hteach"><img src="img/teacher.jpg" alt="ผศ.สารภี จุลแก้ว"><div><small>ผู้สอน</small><b>ผศ.สารภี จุลแก้ว</b><span>สาขาวิทยาการคอมพิวเตอร์ มรภ.สงขลา</span></div></div></div>
   <div class="hstats4">${stat('🏆', 'i1', me.att.pct == null ? '–' : f1(me.att.pct) + '%', `การเข้าเรียน (${me.att.present + me.att.late}/${me.att.total} คาบ)`)}${stat('📊', 'i2', f1(me.total), 'คะแนนสะสม / 100')}${stat('🏅', 'i3', esc(me.grade), 'เกรดตามคะแนนปัจจุบัน')}${stat('📅', 'i4', me.missing, 'งานที่ยังไม่ส่ง')}</div>
   ${me.att.pct != null && me.att.pct < sum.grading.riskAttendance ? `<div class="err mt">⚠ การเข้าเรียนของคุณต่ำกว่า ${sum.grading.riskAttendance}% — กรุณาติดต่ออาจารย์ที่ปรึกษา/อาจารย์ผู้สอน</div>` : ''}
   ${late.length ? `<div class="err mt">⏰ มีงานเลยกำหนด ${late.length} ชิ้น: ${late.map(a => esc(a.title)).join(', ')} — <a href="#/assignments">ส่งงาน</a></div>` : ''}

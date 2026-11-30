@@ -257,3 +257,8 @@ body.stu{--pri:#12306b;--pri-l:#dcecff;--acc:#2f6fe0;--amb:#ffc21a;--line:#d7e6f
 .secpick button{border:1.5px solid #bcd9fb;background:#fff;color:#12306b;border-radius:999px;padding:.35rem .9rem;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.2}
 .secpick button small{font-weight:500;font-size:.72rem;color:var(--mute)}
 .secpick button.on{background:#2f6fe0;border-color:#2f6fe0;color:#fff}.secpick button.on small{color:#e1f0ff}
+.hmeta{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap;margin:.2rem 0 .6rem}.hmeta .hhello{margin:0}
+.hteach{display:flex;align-items:center;gap:.7rem;background:#fff;border-radius:999px;padding:.3rem 1.1rem .3rem .3rem;box-shadow:0 3px 10px rgba(30,80,160,.15)}
+.hteach img{width:52px;height:52px;border-radius:50%;object-fit:cover;border:3px solid #bcd9fb;display:block}
+.hteach div{display:flex;flex-direction:column;line-height:1.25}.hteach small{color:#2f6fe0;font-weight:700;font-size:.72rem}.hteach b{color:#12306b}.hteach span{color:var(--mute);font-size:.78rem}
+@media(max-width:480px){.hteach span{display:none}}
