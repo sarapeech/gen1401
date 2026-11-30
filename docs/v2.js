@@ -351,7 +351,7 @@ function decorateView() {
   const t = isT(), { page } = route();
   v.querySelectorAll('table').forEach(tb => { if (!tb.parentElement.classList.contains('tw')) { const w = document.createElement('div'); w.className = 'tw'; tb.replaceWith(w); w.appendChild(tb); } });
   if (!t && (page === '' || page === 'learn')) return;
-  if (t && page === '') { v.insertAdjacentHTML('afterbegin', '<img class="hbanner" src="img/banner-home.jpg" alt="GEN1401 Classroom"><p class="hhello">สวัสดี <b>' + esc(S.me.name) + '</b> — ภาพรวมรายวิชา</p>'); return; }
+  if (t && page === '') { v.insertAdjacentHTML('afterbegin', '<div class="hbwrap"><img class="hbanner" src="img/banner-home.jpg" alt="GEN1401 Classroom"><div class="hteach"><img src="img/teacher-portrait.jpg" alt="ผศ.สารภี จุลแก้ว"><div class="tr"><small>ผู้สอน</small><b>ผศ.สารภี จุลแก้ว</b></div></div></div><p class="hhello">สวัสดี <b>' + esc(S.me.name) + '</b> — ภาพรวมรายวิชา</p>'); return; }
   const m = (t ? PHEAD.t : PHEAD.s)[page]; if (!m) return;
   v.insertAdjacentHTML('afterbegin', `<div class="phead"><div class="pico">${m[0]}</div><div class="ptxt"><h2>${m[1]}</h2><p>${m[2]}</p></div><img src="img/head-chars.jpg" alt=""></div>`);
 }
