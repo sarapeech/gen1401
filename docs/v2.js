@@ -476,7 +476,10 @@ SV[''] = async v => {
 };
 async function weekCard(v) {
   const [ss, acts, asg] = await Promise.all([GET('/api/class-sessions'), GET('/api/activities'), GET('/api/assignments')]);
-  const cur = Math.min(16, Math.max(1, ss.reduce((m, s) => Math.max(m, Number(s.week) || 0), 0) || 1));
+  // สัปดาห์ปัจจุบัน = ตามปฏิทินเรียน (สัปดาห์ที่ 1 เริ่มวันจันทร์ 23 พ.ย. 2569) หรือคาบล่าสุดที่เปิดเช็คชื่อ แล้วแต่อย่างใดมากกว่า
+  const TERM_START = Date.UTC(2026, 10, 23);
+  const calWeek = Math.floor((Date.now() + 7 * 3600e3 - TERM_START) / (7 * 864e5)) + 1;
+  const cur = Math.min(16, Math.max(1, calWeek, ss.reduce((m, s) => Math.max(m, Number(s.week) || 0), 0) || 1));
   const topic = TOPICS[cur] || '';
   const chapN = ((/บทที่\s*(\d+)/.exec(topic) || [])[1]) || null;
   const isLab = /ปฏิบัติการ|กรณีศึกษา/.test(topic);
@@ -505,7 +508,7 @@ async function weekCard(v) {
   const html = `<section class="wkcard"><div class="wkhead"><div class="wkpin">📍</div><div class="grow"><small>สัปดาห์นี้</small><h3>สัปดาห์ที่ ${cur} · ${esc(topic)}</h3></div></div>
   <div class="wksteps">${s1}${s2}${s3}</div>
   <div class="wkroad" aria-label="เส้นทาง 16 สัปดาห์">${dots}</div>
-  <div class="small mute">แสดงสัปดาห์ตามคาบล่าสุดที่อาจารย์เปิดเช็คชื่อ</div></section>`;
+  <div class="small mute">นับสัปดาห์ตามปฏิทินเรียน (สัปดาห์ที่ 1 เริ่ม 23 พ.ย. 2569)</div>${cur > 1 ? `<a class="wkcatch" href="#/learn">📚 ยังเรียนไม่ครบสัปดาห์ก่อนหน้า? ไปที่ “เรียนรู้” เพื่อทำย้อนหลัง ›</a>` : ''}</section>`;
   const hello = v.querySelector('.hhello');
   if (hello) hello.insertAdjacentHTML('afterend', html); else v.insertAdjacentHTML('afterbegin', html);
 }
