@@ -347,3 +347,19 @@ body.tch main{max-width:1440px}
 .wkdot.past{background:#1f9d55;color:#fff}
 .wkdot.now{background:#2b6cd4;color:#fff;box-shadow:0 0 0 4px rgba(43,108,212,.25);transform:scale(1.15)}
 @media(max-width:760px){.wksteps{grid-template-columns:1fr}.wkhead h3{font-size:1.02rem}}
+/* v3.24 student nav bigger */
+.stu nav.tabs{justify-content:center;padding:.15rem .4rem}
+.stu nav.tabs a{font-size:1.28rem;font-weight:700;padding:.7rem 1.25rem;margin:.3rem .15rem}
+.stu nav.tabs a.on{box-shadow:0 3px 10px rgba(47,111,224,.4)}
+@media(max-width:760px){.stu nav.tabs{justify-content:flex-start}.stu nav.tabs a{font-size:1.08rem;padding:.6rem .95rem}}
+/* v3.25 เมนูด้านซ้าย (จอ ≥1000px) */
+@media(min-width:1000px){
+  body.stu:not(.proj) #app{display:grid;grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto 1fr;align-items:start}
+  body.stu:not(.proj) #app>.top{grid-column:1/-1}
+  .stu nav.tabs{grid-column:1;grid-row:2;position:sticky;top:62px;flex-direction:column;gap:.35rem;overflow:visible;width:auto;max-width:none;margin:.9rem 0 .9rem .9rem;padding:.7rem;border-radius:22px;justify-content:flex-start}
+  .stu nav.tabs a{display:flex;align-items:center;white-space:normal;font-size:1.2rem;font-weight:700;padding:.85rem 1.05rem;margin:0;border-radius:16px}
+  .stu nav.tabs a:hover{background:#e6f0ff}
+  .stu nav.tabs a.on{background:#2f6fe0;color:#fff;box-shadow:0 3px 10px rgba(47,111,224,.4)}
+  body.stu:not(.proj) #app>main{grid-column:2;grid-row:2;width:100%}
+  .lside{top:5rem}
+}

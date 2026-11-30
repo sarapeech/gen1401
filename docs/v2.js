@@ -9,6 +9,7 @@ TEACHER_TABS.splice(3, 0, ['progress', 'ความคืบหน้า']);
 TEACHER_TABS.splice(TEACHER_TABS.length - 2, 0, ['ai', '✨ ผู้ช่วย AI']);
 STUDENT_TABS.splice(1, 0, ['learn', 'เรียนรู้']);
 { const IC = { '': '🏠', learn: '📖', checkin: '✅', assignments: '📋', quizzes: '☑️', project: '🚀', scores: '⭐' }; STUDENT_TABS.forEach(t => { if (IC[t[0]]) t[1] = IC[t[0]] + ' ' + t[1]; }); }
+{ const IT = { '': '📊', attendance: '✅', content: '📚', progress: '📈', assignments: '📋', quizzes: '☑️', projects: '🚀', grades: '⭐', news: '📢', settings: '⚙️' }; TEACHER_TABS.forEach(t => { if (IT[t[0]]) t[1] = IT[t[0]] + ' ' + t[1]; }); }
 
 /* ---------- ตัวช่วยแสดงคลิป/เอกสาร ---------- */
 function embedUrl(u) {
