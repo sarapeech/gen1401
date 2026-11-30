@@ -383,3 +383,5 @@ body.tch main{max-width:1440px}
   .stu .top .brand::after{content:"เทคโนโลยีดิจิทัลเพื่อชีวิตวิถีใหม่";display:block;font-size:.82rem;font-weight:400;opacity:.85;padding-left:3.1rem;margin-top:.1rem;letter-spacing:.2px}
   .stu nav.tabs{top:92px}.lside{top:6.5rem}
 }
+/* v3.28 ระยะห่างปุ่มเลือกกลุ่ม */
+.secpick{margin-bottom:.9rem}

@@ -482,7 +482,7 @@ async function weekCard(v) {
   const isLab = /ปฏิบัติการ|กรณีศึกษา/.test(topic);
   const isProj = cur >= 15;
   const readingOf = n => acts.find(a => a.type === 'reading' && /^📖/.test(a.title) && new RegExp('บทที่\\s*' + n + '\\b').test(a.title));
-  const workshop = acts.find(a => a.type === 'reading' && /เวิร์กชอป โครงงานสร้างรายได้/.test(a.title));
+  const workshop = acts.find(a => a.type === 'reading' && /เวิร์กชอป/.test(a.title) && Number(a.week) === cur);
   const rd = chapN ? readingOf(chapN) : null;
   const doneOf = a => !!(a && a.progress && a.progress.done);
   const now = Date.now();
@@ -492,10 +492,10 @@ async function weekCard(v) {
   const learnHref = rd ? '#/learn/' + rd.id : '#/learn';
   const s1 = isProj ? step(1, '📊', 'สรุปผลโครงงานของคุณ', 'รายได้ ตัวเลขการเข้าถึง สิ่งที่เรียนรู้', '#/project', '')
     : step(1, '📖', isLab ? 'ทบทวนบทเรียน' : 'อ่านบทเรียน', rd ? (doneOf(rd) ? 'ทำแล้ว ✓' : 'ยังไม่ได้อ่าน · ใช้เวลาไม่นาน') : 'เปิดเมนู "เรียนรู้"', learnHref, doneOf(rd) ? 'ok' : '');
-  const doHref = cur === 6 && workshop ? '#/learn/' + workshop.id : (isProj ? '#/project' : learnHref);
-  const doTitle = cur === 6 ? 'ทำเวิร์กชอปโครงงานสร้างรายได้' : isProj ? 'เตรียมนำเสนอและรายงาน' : isLab ? 'ทำปฏิบัติการในคาบ' : 'เล่นเกม/ทบทวนบัตรคำ';
-  const doSub = cur === 6 ? 'ทำตามใบงาน 6 ขั้น แล้วบันทึกหลักฐานในเมนู "โครงงาน"' : isProj ? 'ตามหัวข้อในหน้า "โครงงาน"' : isLab ? 'ทำตามใบงานในบทเรียน' : 'จำให้ได้ก่อนเข้าคาบถัดไป';
-  const s2 = step(2, cur === 6 ? '🛠️' : isProj ? '🎤' : '✍️', doTitle, doSub, doHref, cur === 6 && doneOf(workshop) ? 'ok' : '');
+  const doHref = workshop ? '#/learn/' + workshop.id : (isProj ? '#/project' : learnHref);
+  const doTitle = cur === 6 ? 'ทำเวิร์กชอปโครงงานสร้างรายได้' : isProj ? 'เตรียมนำเสนอและรายงาน' : isLab ? (workshop ? 'ทำเวิร์กชอปในคาบ' : 'ทำปฏิบัติการในคาบ') : 'เล่นเกม/ทบทวนบัตรคำ';
+  const doSub = cur === 6 ? 'ทำตามใบงาน 6 ขั้น แล้วบันทึกหลักฐานในเมนู "โครงงาน"' : isProj ? 'ตามหัวข้อในหน้า "โครงงาน"' : isLab ? (workshop ? 'ทำตามขั้นตอน แล้วส่งใบงานในเมนู "งาน"' : 'ทำตามใบงานในบทเรียน') : 'จำให้ได้ก่อนเข้าคาบถัดไป';
+  const s2 = step(2, workshop ? '🛠️' : isProj ? '🎤' : '✍️', doTitle, doSub, doHref, workshop && doneOf(workshop) ? 'ok' : '');
   const s3 = nextAsg ? step(3, '📤', 'ส่งงาน: ' + esc(nextAsg.title), dueTxt(nextAsg), '#/assignments/' + nextAsg.id, nextAsg.due_at && nextAsg.due_at < now ? 'late' : '')
     : step(3, '🎉', 'ไม่มีงานค้าง', 'เยี่ยมมาก! รอประกาศงานใหม่ได้เลย', '#/assignments', 'ok');
   const dots = Array.from({ length: 16 }, (_, i) => {
