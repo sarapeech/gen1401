@@ -285,3 +285,31 @@ body.stu{--pri:#12306b;--pri-l:#dcecff;--acc:#2f6fe0;--amb:#ffc21a;--line:#d7e6f
 .tw{display:block;width:100%;max-width:100%;overflow-x:auto}
 html,body{overflow-x:hidden}
 @media(max-width:700px){.tw table{font-size:.85rem}.tw td,.tw th{padding:.45rem .5rem}}
+
+/* ===== v3.16 ป้ายสถานะ · ไทม์ไลน์ · เมนูโปรไฟล์ · กระดิ่ง · ต้องทำวันนี้ ===== */
+.chip.st{font-weight:700;white-space:nowrap;font-size:.74rem;padding:.18rem .6rem;border-radius:999px;border:0}
+.chip.st.red{background:#ffe1e1;color:#c0262d}.chip.st.amber{background:#fff0cf;color:#a35a00}.chip.st.ok{background:#dcf5e3;color:#1e7a3a}.chip.st.blue{background:#e1f0ff;color:#1f50b3}
+.hrow .chip.st{margin-left:.5rem;flex:none}
+.tlday{padding:.5rem 1.1rem .15rem;font-weight:700;color:#2f6fe0;font-size:.82rem;background:#f4f9ff;border-top:1px solid #e3eefc}.tlday:first-child{border-top:0}
+.tlico{width:1.8rem;text-align:center;font-size:1.15rem;flex:none}
+.hrow.past{opacity:.75}
+.hpanel.todo .quick{display:flex;flex-wrap:wrap;gap:.5rem;padding:.8rem 1.1rem 1rem;border-top:1px solid #e3eefc;background:#f8fbff}
+/* เมนูโปรไฟล์ */
+.top .ibtn{background:rgba(255,255,255,.16);font-size:1.15rem;width:2.4rem;height:2.4rem;padding:0;border-radius:50%;position:relative;display:grid;place-items:center}
+.top .ibtn .bdot{position:absolute;top:-4px;right:-4px;background:#e5484d;color:#fff;border-radius:999px;font:700 .68rem/1 inherit;font-style:normal;min-width:1.15rem;height:1.15rem;display:grid;place-items:center;padding:0 .25rem;border:2px solid #1b4a9e}
+.bellwrap,.pmenu{position:relative}
+.top .pbtn{display:flex;align-items:center;gap:.5rem;background:rgba(255,255,255,.14);border-radius:999px;padding:.2rem .7rem .2rem .25rem;color:#fff}
+.pbtn .av{width:2.1rem;height:2.1rem;border-radius:50%;background:#fff;color:#12306b;display:grid;place-items:center;font-weight:800;overflow:hidden;flex:none}
+.pbtn .av img{width:100%;height:100%;object-fit:cover;object-position:top}
+.pbtn .pname{display:flex;flex-direction:column;text-align:left;line-height:1.15}.pbtn .pname b{font-size:.85rem}.pbtn .pname small{font-size:.68rem;opacity:.85}
+.pbtn .car{font-size:.8rem;opacity:.8}
+.pdrop,.bpanel{display:none;position:absolute;right:0;top:calc(100% + .5rem);background:#fff;color:#12306b;border-radius:16px;box-shadow:0 10px 30px rgba(20,50,110,.28);min-width:230px;z-index:60;overflow:hidden}
+.pmenu.open .pdrop,.bellwrap.open .bpanel{display:block}
+.pdrop .phd{padding:.8rem 1rem;background:#eef6ff;display:flex;flex-direction:column}.pdrop .phd small{color:var(--mute)}
+.pdrop button,.pdrop a{display:block;width:100%;text-align:left;background:none!important;color:#12306b!important;border:0;border-radius:0!important;padding:.65rem 1rem!important;text-decoration:none;font-size:.92rem;cursor:pointer}
+.pdrop button:hover,.pdrop a:hover{background:#eef6ff!important}.pdrop .out{color:#c0262d!important;border-top:1px solid #e3eefc}
+.bpanel{width:min(340px,86vw);max-height:60vh;overflow:auto}
+.bpanel .bhead{padding:.7rem 1rem;font-weight:700;background:#eef6ff}
+.bpanel a{display:flex;gap:.6rem;padding:.65rem 1rem;color:#12306b;text-decoration:none;border-top:1px solid #edf3fc;font-size:.88rem}.bpanel a:hover{background:#f4f9ff}
+.bpanel .bempty{padding:1.1rem;text-align:center;color:var(--mute)}
+@media(max-width:640px){.pbtn .pname,.pbtn .car{display:none}.top .pbtn{padding:.2rem}.pdrop{right:-.2rem}.bellwrap .bpanel{position:fixed;left:.5rem;right:.5rem;top:3.6rem;width:auto}}

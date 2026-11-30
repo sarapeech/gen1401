@@ -325,7 +325,8 @@ SV[''] = async v => {
   const [sum, ann, asg, qz] = await Promise.all([GET('/api/my/summary'), GET('/api/announcements'), GET('/api/assignments'), GET('/api/quizzes')]);
   if (sum.none) { v.innerHTML = '<div class="card empty">ยังไม่ได้ถูกจัดเข้ากลุ่มเรียน กรุณาติดต่ออาจารย์ผู้สอน</div>'; return; }
   const me = sum.me, now = Date.now();
-  const due = asg.filter(a => !a.mine && (!a.due_at || a.due_at > now)).slice(0, 4);
+  const dueList = asg.filter(a => !a.mine || (a.due_at && a.due_at > now - 864e5)).sort((x, y) => (x.mine ? 1 : 0) - (y.mine ? 1 : 0) || (x.due_at || 9e15) - (y.due_at || 9e15));
+  const due = dueList.filter(a => !a.mine ? true : true).slice(0, 5);
   const late = asg.filter(a => !a.mine && a.due_at && a.due_at <= now);
   const openQ = qz.filter(q => q.category !== 'practice' && q.attempts_used < q.max_attempts && (!q.close_at || q.close_at > now) && (!q.open_at || q.open_at <= now));
   const stat = (ico, cls, big, small) => `<div class="hst"><div class="hico ${cls}">${ico}</div><div><b>${big}</b><span>${small}</span></div></div>`;
@@ -334,8 +335,9 @@ SV[''] = async v => {
   <div class="hstats4">${stat('🏆', 'i1', me.att.pct == null ? '–' : f1(me.att.pct) + '%', `การเข้าเรียน (${me.att.present + me.att.late}/${me.att.total} คาบ)`)}${stat('📊', 'i2', f1(me.total), 'คะแนนสะสม / 100')}${stat('🏅', 'i3', esc(me.grade), 'เกรดตามคะแนนปัจจุบัน')}${stat('📅', 'i4', me.missing, 'งานที่ยังไม่ส่ง')}</div>
   ${me.att.pct != null && me.att.pct < sum.grading.riskAttendance ? `<div class="err mt">⚠ การเข้าเรียนของคุณต่ำกว่า ${sum.grading.riskAttendance}% — กรุณาติดต่ออาจารย์ที่ปรึกษา/อาจารย์ผู้สอน</div>` : ''}
   ${late.length ? `<div class="err mt">⏰ มีงานเลยกำหนด ${late.length} ชิ้น: ${late.map(a => esc(a.title)).join(', ')} — <a href="#/assignments">ส่งงาน</a></div>` : ''}
-  <div class="hpanels"><section class="hpanel"><header><h3>งานที่ต้องส่ง</h3><span>🔔</span></header><div class="hbody">${due.length ? due.map(a => `<a class="hrow" href="#/assignments/${a.id}"><span class="grow"><b>${esc(a.title)}</b><span class="small mute">กำหนดส่ง ${dt(a.due_at)}</span></span><span class="chev">›</span></a>`).join('') : `<div class="hempty"><img src="img/empty-tasks.jpg" alt=""><b>ไม่มีงานค้าง 🎉</b><p>เยี่ยมมาก! คุณทำได้ดีมาก</p><div class="htip">💡 ตั้งใจเรียนต่อไปนะ 💗</div></div>`}</div></section>
+  <div class="hpanels"><section class="hpanel"><header><h3>งานที่ต้องส่ง</h3><span>🔔</span></header><div class="hbody">${due.length ? due.map(a => `<a class="hrow" href="#/assignments/${a.id}"><span class="grow"><b>${esc(a.title)}</b><span class="small mute">กำหนดส่ง ${dt(a.due_at)}</span></span>${asgChip(a)}<span class="chev">›</span></a>`).join('') : `<div class="hempty"><img src="img/empty-tasks.jpg" alt=""><b>ไม่มีงานค้าง 🎉</b><p>เยี่ยมมาก! คุณทำได้ดีมาก</p><div class="htip">💡 ตั้งใจเรียนต่อไปนะ 💗</div></div>`}</div></section>
   <section class="hpanel"><header><h3>📝 แบบทดสอบที่เปิดอยู่</h3><a href="#/quizzes">ดูทั้งหมด →</a></header><div class="hbody">${openQ.length ? openQ.slice(0, 7).map((q, i) => `<a class="hrow" href="#/quizzes"><span class="hn n${i % 7}">${i + 1}</span><span class="grow"><b>${esc(q.title)}</b></span><span class="small mute">⏱ ${q.duration_min} นาที${q.close_at ? ' · ปิด ' + dt(q.close_at) : ''}</span><span class="chev">›</span></a>`).join('') : '<div class="hempty"><b>ตอนนี้ยังไม่มีแบบทดสอบที่เปิด</b><p>อาจารย์จะเปิดให้ตามกำหนดการ ระหว่างนี้ทบทวนบทเรียนและทำแบบฝึกหัดท้ายบทได้เลย</p><a class="btn sm" href="#/learn">ไปหน้าเรียนรู้ ›</a></div>'}</div></section></div>
+  ${timelineHtml(asg, qz)}
   <section class="hpanel mt"><header><h3>📢 ประกาศ</h3><a href="#/checkin">เช็คชื่อเข้าเรียน ›</a></header><div class="hbody">${ann.slice(0, 5).map(a => `<div class="hann"><b>${a.read ? '' : '<span class="chip blue">ใหม่</span> '}${esc(a.title)}</b> <span class="small mute">${dt(a.created_at)}</span><div>${nl2br(a.body)}</div></div>`).join('') || '<div class="hempty"><b>ยังไม่มีประกาศ</b></div>'}</div></section>`;
   ann.filter(a => !a.read).forEach(a => POST(`/api/announcements/${a.id}/read`).catch(() => { }));
 };
@@ -357,5 +359,110 @@ function decorateView() {
 }
 {
   const _render = render;
-  render = async function () { await _render.apply(this, arguments); try { decorateView(); } catch (e) { } };
+  render = async function () { await _render.apply(this, arguments); try { decorateTop(); decorateView(); } catch (e) { } };
 }
+
+
+/* =================== v3.16: ป้ายสถานะ · ไทม์ไลน์ · เมนูโปรไฟล์ · กระดิ่ง · งานที่ต้องทำ (ฝั่งอาจารย์) =================== */
+const DAY = 864e5;
+function asgChip(a) {
+  const now = Date.now();
+  if (a.mine) return '<span class="chip st ok">✓ ส่งแล้ว</span>';
+  if (!a.due_at) return '<span class="chip st blue">ยังไม่ส่ง</span>';
+  const d = a.due_at - now;
+  if (d <= 0) return '<span class="chip st red">เลยกำหนด</span>';
+  const days = Math.ceil(d / DAY);
+  if (d <= DAY) return '<span class="chip st red">ส่งภายในวันนี้</span>';
+  if (days <= 2) return `<span class="chip st red">ต้องส่งภายใน ${days} วัน</span>`;
+  if (days <= 7) return `<span class="chip st amber">อีก ${days} วัน</span>`;
+  return `<span class="chip st blue">อีก ${days} วัน</span>`;
+}
+function dayLabel(ms) {
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const d0 = new Date(ms); d0.setHours(0, 0, 0, 0);
+  const diff = Math.round((d0 - t0) / DAY);
+  const base = new Date(ms).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' });
+  return diff === 0 ? 'วันนี้ · ' + base : diff === 1 ? 'พรุ่งนี้ · ' + base : base;
+}
+function timelineHtml(asg, qz) {
+  const now = Date.now(), end = now + 14 * DAY, ev = [];
+  asg.forEach(a => { if (a.due_at && a.due_at <= end && (a.due_at > now - DAY || !a.mine)) ev.push({ at: a.due_at, ico: '📋', kind: 'งาน', t: a.title, href: '#/assignments/' + a.id, chip: asgChip(a), past: a.due_at < now }); });
+  qz.forEach(q => { if (q.category !== 'practice' && q.close_at && q.close_at > now && q.close_at <= end) ev.push({ at: q.close_at, ico: '📝', kind: 'ปิดรับแบบทดสอบ', t: q.title, href: '#/quizzes', chip: q.attempts_used ? '<span class="chip st ok">ทำแล้ว</span>' : '<span class="chip st amber">ยังไม่ทำ</span>' }); });
+  ev.sort((a, b) => a.at - b.at);
+  const groups = []; ev.forEach(e => { const k = dayLabel(e.at); let g = groups.find(x => x.k === k); if (!g) groups.push(g = { k, items: [] }); g.items.push(e); });
+  const tm = ms => new Date(ms).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+  return `<section class="hpanel mt tl"><header><h3>📅 กำหนดการที่จะถึง (14 วัน)</h3><a href="#/assignments">ดูงานทั้งหมด →</a></header><div class="hbody">${groups.length ? groups.map(g => `<div class="tlday">${esc(g.k)}</div>${g.items.map(e => `<a class="hrow${e.past ? ' past' : ''}" href="${e.href}"><span class="tlico">${e.ico}</span><span class="grow"><b>${esc(e.t)}</b><span class="small mute">${e.kind} · ${tm(e.at)} น.</span></span>${e.chip}<span class="chev">›</span></a>`).join('')}`).join('') : '<div class="hempty"><b>ไม่มีกำหนดส่งใน 14 วันข้างหน้า 🎉</b><p>ใช้เวลานี้ทบทวนบทเรียนในหน้า "เรียนรู้" ได้เลย</p></div>'}</div></section>`;
+}
+
+/* ----- ฝั่งอาจารย์: กล่อง "ต้องทำวันนี้" + ปุ่มลัด ----- */
+{
+  const _home = TV[''];
+  TV[''] = async v => {
+    await _home(v);
+    if (!S.sel || !v.isConnected) return;
+    try {
+      const [asg, g] = await Promise.all([GET('/api/assignments?section=' + S.sel), GET('/api/grades?section=' + S.sel)]);
+      const now = Date.now();
+      const pend = asg.filter(a => a.submitted - a.graded > 0);
+      const pendN = pend.reduce((n, a) => n + a.submitted - a.graded, 0);
+      const soon = asg.filter(a => a.due_at && a.due_at > now && a.due_at <= now + DAY);
+      const risky = g.rows.filter(r => r.risk >= 1).length;
+      const row = (ico, cls, text, href) => `<a class="hrow" href="${href}"><span class="tlico">${ico}</span><span class="grow"><b>${text}</b></span><span class="chip st ${cls}">${cls === 'ok' ? 'เรียบร้อย' : 'ต้องทำ'}</span><span class="chev">›</span></a>`;
+      const html = `<section class="hpanel mt todo"><header><h3>✅ ต้องทำวันนี้</h3><span class="small">${new Date().toLocaleDateString('th-TH', { dateStyle: 'long' })}</span></header><div class="hbody">
+      ${row('📥', pendN ? 'red' : 'ok', pendN ? `มีงานรอตรวจ ${pendN} ชิ้น (${pend.map(a => esc(a.title)).slice(0, 2).join(', ')}${pend.length > 2 ? ' …' : ''})` : 'ไม่มีงานรอตรวจ', '#/assignments')}
+      ${row('⏳', soon.length ? 'amber' : 'ok', soon.length ? `งานที่จะหมดเขตภายใน 24 ชม.: ${soon.map(a => esc(a.title)).join(', ')}` : 'ไม่มีงานที่จะหมดเขตภายใน 24 ชม.', '#/assignments')}
+      ${row('⚠️', risky ? 'red' : 'ok', risky ? `นักศึกษาที่ควรติดตาม ${risky} คน` : 'ไม่มีนักศึกษาที่ควรติดตาม', '#/')}
+      </div><div class="quick"><a class="btn sm" href="#/attendance">▶ เปิดคาบเช็คชื่อ</a><a class="btn sm sec" href="#/assignments">+ สร้างงาน</a><a class="btn sm sec" href="#/quizzes">+ แบบทดสอบ</a><a class="btn sm sec" href="#/content">+ เนื้อหา/เอกสาร</a><a class="btn sm sec" href="#/news">+ ประกาศ</a></div></section>`;
+      const anchor = v.querySelector('.grid.g4');
+      if (anchor) anchor.insertAdjacentHTML('afterend', html);
+    } catch (e) { }
+  };
+}
+
+/* ----- เมนูโปรไฟล์ + กระดิ่งแจ้งเตือน ----- */
+const BELL = { at: 0, items: [] };
+async function loadBell(force) {
+  if (!force && Date.now() - BELL.at < 45e3) return BELL.items;
+  const now = Date.now(), it = [];
+  try {
+    if (isT()) {
+      if (S.sel) {
+        const asg = await GET('/api/assignments?section=' + S.sel);
+        asg.forEach(a => { const n = a.submitted - a.graded; if (n > 0) it.push({ ico: '📥', t: `งานรอตรวจ ${n} ชิ้น: ${a.title}`, href: '#/assignments' }); if (a.due_at && a.due_at > now && a.due_at <= now + DAY) it.push({ ico: '⏳', t: `หมดเขตภายใน 24 ชม.: ${a.title}`, href: '#/assignments' }); });
+      }
+    } else {
+      const [ann, asg, qz] = await Promise.all([GET('/api/announcements'), GET('/api/assignments'), GET('/api/quizzes')]);
+      ann.filter(a => !a.read).forEach(a => it.push({ ico: '📢', t: 'ประกาศใหม่: ' + a.title, href: '#/' }));
+      asg.filter(a => !a.mine && a.due_at && a.due_at <= now).forEach(a => it.push({ ico: '⏰', t: 'เลยกำหนดส่ง: ' + a.title, href: '#/assignments/' + a.id }));
+      asg.filter(a => !a.mine && a.due_at && a.due_at > now && a.due_at <= now + 3 * DAY).forEach(a => it.push({ ico: '📋', t: `ใกล้ถึงกำหนด (${dt(a.due_at)}): ${a.title}`, href: '#/assignments/' + a.id }));
+      qz.filter(q => q.category !== 'practice' && q.attempts_used < q.max_attempts && (!q.close_at || q.close_at > now) && (!q.open_at || q.open_at <= now)).forEach(q => it.push({ ico: '📝', t: 'แบบทดสอบเปิดอยู่: ' + q.title, href: '#/quizzes' }));
+    }
+  } catch (e) { }
+  BELL.at = Date.now(); BELL.items = it; return it;
+}
+function paintBell(items) {
+  const b = document.querySelector('.bellwrap'); if (!b) return;
+  const n = items.length;
+  b.querySelector('.bdot').textContent = n > 9 ? '9+' : n; b.querySelector('.bdot').style.display = n ? '' : 'none';
+  b.querySelector('.bpanel').innerHTML = `<div class="bhead">การแจ้งเตือน</div>${n ? items.slice(0, 12).map(i => `<a href="${i.href}"><span>${i.ico}</span><span>${esc(i.t)}</span></a>`).join('') : '<div class="bempty">ไม่มีการแจ้งเตือนใหม่ 🎉</div>'}`;
+}
+function decorateTop() {
+  const top = document.querySelector('.top');
+  if (!top || top.querySelector('.pmenu') || !S.me || S.me.must_change) return;
+  const t = isT(), nm = esc(S.me.name), sub = t ? 'อาจารย์ผู้สอน' : 'กลุ่ม ' + esc(S.section ? S.section.code : '-');
+  const avatar = t ? '<img src="img/teacher-portrait.jpg" alt="">' : `<span>${esc([...(S.me.name || '?').replace(/^(นางสาว|นาย|นาง)/, '')][0] || '?')}</span>`;
+  top.querySelector('.who')?.remove(); top.querySelector('[data-act=logout]')?.remove();
+  top.insertAdjacentHTML('beforeend', `<div class="bellwrap"><button type="button" class="ibtn" data-act="bell" aria-label="การแจ้งเตือน">🔔<i class="bdot" style="display:none">0</i></button><div class="bpanel"></div></div>
+  <div class="pmenu"><button type="button" class="pbtn" data-act="pmenu" aria-label="เมนูผู้ใช้"><span class="av">${avatar}</span><span class="pname"><b>${nm}</b><small>${sub}</small></span><span class="car">▾</span></button>
+  <div class="pdrop"><div class="phd"><b>${nm}</b><small>${sub}</small></div><button type="button" data-act="pwmodal">🔑 เปลี่ยนรหัสผ่าน</button>${t ? '<a href="#/settings">⚙️ ตั้งค่าระบบ</a>' : ''}<button type="button" class="out" data-act="logout">⏻ ออกจากระบบ</button></div></div>`);
+  loadBell().then(paintBell);
+}
+A.pmenu = () => { const m = document.querySelector('.pmenu'); document.querySelector('.bellwrap')?.classList.remove('open'); m && m.classList.toggle('open'); };
+A.bell = async () => { const w = document.querySelector('.bellwrap'); if (!w) return; document.querySelector('.pmenu')?.classList.remove('open'); w.classList.toggle('open'); if (w.classList.contains('open')) paintBell(await loadBell(true)); };
+document.addEventListener('click', e => { if (!e.target.closest('.pmenu,.bellwrap') || e.target.closest('.pdrop a,.bpanel a')) { document.querySelector('.pmenu')?.classList.remove('open'); document.querySelector('.bellwrap')?.classList.remove('open'); } });
+A.pwmodal = () => { document.querySelector('.pmenu')?.classList.remove('open'); modal(`<h2>เปลี่ยนรหัสผ่าน</h2><form data-form="pw2"><label>รหัสผ่านเดิม</label><input name="old" type="password" required autocomplete="current-password"><label>รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)</label><input name="next" type="password" minlength="8" required autocomplete="new-password"><label>ยืนยันรหัสผ่านใหม่</label><input name="again" type="password" minlength="8" required autocomplete="new-password"><div id="perr2"></div><div class="row mt"><button class="btn" type="submit">บันทึก</button><button class="btn sec" type="button" data-act="close">ยกเลิก</button></div></form>`); };
+F.pw2 = async f => {
+  if (f.next.value !== f.again.value) { $('#perr2').innerHTML = '<div class="err">รหัสผ่านใหม่ไม่ตรงกัน</div>'; return; }
+  try { await POST('/api/password', { old: f.old.value, next: f.next.value }); closeModal(); toast('เปลี่ยนรหัสผ่านแล้ว'); }
+  catch (e) { $('#perr2').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+};
