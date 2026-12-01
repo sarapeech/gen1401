@@ -240,8 +240,20 @@ SV.learn = async (v, [id]) => {
 async function learnItem(v, a) {
   if (!a) { v.innerHTML = '<div class="err">ไม่พบรายการ</div>'; return; }
   const prog = a.progress;
-  v.innerHTML = `<a href="#/learn">← เรียนรู้ทั้งหมด</a><div class="card mt"><div class="row sp"><h2>${ACT[a.type][0]} ${esc(a.title)}</h2>${prog && prog.done ? '<span class="chip ok">✓ ทำแล้ว</span>' : ''}</div>${a.description ? `<p>${nl2br(a.description)}</p>` : ''}
-  <div id="lbody">${GAMES.includes(a.type) ? '' : viewer(a)}</div></div>`;
+  let subBox = '';
+  if (a.type === 'reading' && /เวิร์กชอป|แบบฝึกหัดในชั้นเรียน/.test(a.title)) {
+    try {
+      const n = (/บทที่\s*(\d+)/.exec(a.title) || [])[1];
+      const asg = n ? (await GET('/api/assignments')).find(x => new RegExp('(ใบงาน|แบบฝึกหัด)บทที่\\s*' + n + '(?!\\d)').test(x.title)) : null;
+      if (asg) {
+        const m = asg.mine, late = asg.due_at && asg.due_at < Date.now();
+        const st = m ? (m.score != null ? `ตรวจแล้ว ได้ ${m.score}/${asg.max_score} คะแนน` : 'ส่งแล้ว รออาจารย์ตรวจ') : (late ? 'เลยกำหนดส่งแล้ว (ส่งได้ แต่จะถูกบันทึกว่าส่งช้า)' : 'ยังไม่ส่ง');
+        subBox = `<div class="subbox ${m ? 'ok' : ''}"><div><b>${m ? '✅' : '📤'} ${esc(asg.title)}</b><span>${st} · เต็ม ${asg.max_score} คะแนน · กำหนดส่ง ${dt(asg.due_at)}</span></div><a class="btn" href="#/assignments/${asg.id}">${m ? 'ดู/แก้ไขงานที่ส่ง ›' : 'ไปส่งใบงานตรงนี้ ›'}</a></div>`;
+      }
+    } catch (e) { /* ไม่มีปุ่มก็ใช้งานต่อได้ */ }
+  }
+  v.innerHTML = `<a href="#/learn">← เรียนรู้ทั้งหมด</a>${subBox}<div class="card mt"><div class="row sp"><h2>${ACT[a.type][0]} ${esc(a.title)}</h2>${prog && prog.done ? '<span class="chip ok">✓ ทำแล้ว</span>' : ''}</div>${a.description ? `<p>${nl2br(a.description)}</p>` : ''}
+  <div id="lbody">${GAMES.includes(a.type) ? '' : viewer(a)}</div></div>${subBox}`;
   if (!GAMES.includes(a.type)) {
     $('#lbody').insertAdjacentHTML('beforeend', `<button class="btn" data-act="lmark" data-id="${a.id}">${prog && prog.done ? 'ทบทวนแล้ว' : '✓ ฉันเรียนรู้เนื้อหานี้แล้ว'}</button>`);
     return;

@@ -409,3 +409,9 @@ body.tch main{max-width:1440px}
   .lside .lnext span{flex:none}.lside .lnext b{flex:none;font-size:1.25rem}
   .lside .lnext .btn{text-align:center;padding:.6rem}
 }
+
+/* v3.33 ปุ่มส่งใบงานในหน้าเวิร์กชอป */
+.subbox{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:.8rem 0;padding:1rem 1.25rem;border-radius:16px;background:#fff4d6;border:2px solid #ffc21a;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.subbox.ok{background:#e8f7ee;border-color:#3cb371}
+.subbox>div{display:grid;gap:.2rem}.subbox b{font-size:1.15rem}.subbox span{color:#4a5568;font-size:.95rem}
+.subbox .btn{font-size:1.05rem;padding:.7rem 1.4rem;white-space:nowrap}
