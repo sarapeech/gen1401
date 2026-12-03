@@ -570,7 +570,9 @@ async function weekCard(v) {
     const n = stage(a);
     return n === 1 ? 'เนื้อหาบทเรียน' : n === 2 ? 'เอกสารประกอบการสอน' : n === 3 ? 'สไลด์' : n === 4 ? 'วิดีโอ' : n === 5 ? (a.type === 'flash' ? 'บัตรคำทบทวน' : 'เกมทบทวน') : 'งานประจำบท';
   }
-  const ICON = { 1: '📖', 2: '📄', 3: '🖼️', 4: '🎬', 5: '🗂️', 6: '✍️' };
+  const ICON = { 1: 'read', 2: 'doc', 3: 'slide', 4: 'video', 5: 'flash', 6: 'work' };
+  const SUB = { 1: 'อ่านในเว็บ', 2: 'ไฟล์เอกสาร', 3: 'ไฟล์สไลด์', 4: 'ดูคลิปประกอบ', 5: 'พลิกบัตรทบทวน', 6: 'ทำแล้วส่งใบงาน' };
+  const icoHtml = (key, dn) => `<span class="ico"><img src="img/ic-${key}.png" alt="" loading="lazy">${dn ? '<i class="ck">✓</i>' : ''}</span>`;
 
   SV.learn = async (v, [id]) => {
     const { acts, qz, cs } = await loadAll();
@@ -584,14 +586,15 @@ async function weekCard(v) {
       const stepHtml = (a, i) => {
         const req = REQ(a), dn = isDone(a);
         const tag = `<em class="stag ${req ? 'req' : 'rec'}">${req ? 'ต้องทำ' : 'แนะนำ'}</em>`;
-        const body = `<span class="ico">${dn ? '✅' : ICON[stage(a)]}</span><span class="grow"><b>${stage(a) === 6 ? esc(a.title.replace(/^[🛠️✍️\s]+/u, '').replace(/^บทที่\s*\d+\s*(\(ต่อ\))?\s*/, '')) : stepLabel(a)}</b><span class="small mute">${stage(a) === 1 || stage(a) === 6 ? ACT[a.type][1] : esc(a.title.replace(/^[🗂📖\s]+/u, '').replace(/^บทที่\s*\d+\s*[^—]*—\s*/, '')).slice(0, 60)}${a.progress && a.progress.best != null ? ' · ' + a.progress.best + '%' : ''}</span></span>${tag}`;
+        const gameKind = a.type === 'match' ? 'เกมจับคู่' : a.type === 'sort' ? 'เกมจัดหมวดหมู่' : a.type === 'speed' ? 'ควิซจริง/เท็จ' : null;
+        const body = `${icoHtml(ICON[stage(a)], dn)}<span class="grow"><b>${stage(a) === 6 ? esc(a.title.replace(/^[🛠️✍️\s]+/u, '').replace(/^บทที่\s*\d+\s*(\(ต่อ\))?\s*/, '')) : gameKind ? gameKind : stepLabel(a)}</b><span class="small mute">${SUB[stage(a)]}${a.progress && a.progress.best != null ? ' · ได้ ' + a.progress.best + '%' : ''}</span></span>${tag}<span class="chev">${c.locked ? '🔒' : '›'}</span>`;
         return c.locked ? `<div class="mstep lockd">${body}</div>` : `<a class="mstep t-${stage(a) === 1 ? 'reading' : stage(a) === 5 ? 'game' : 'doc'} ${dn ? 'ok' : ''}" href="#/learn/${a.id}">${body}</a>`;
       };
       let steps = c.items.map(stepHtml).join('');
       if (c.q) {
         const q = c.q, once = q.max_attempts === 1, can = q.attempts_used < q.max_attempts;
         const info = q.attempts_used ? (q.best != null ? `ส่งแล้ว · ได้ ${q.best}/${q.max}` : 'ส่งแล้ว') : (once ? 'ทำได้ครั้งเดียว · นับคะแนน' : q.category === 'practice' ? 'แบบฝึกหัด ไม่นับคะแนน' : 'ทำแล้วนับคะแนน');
-        const body = `<span class="ico">${q.attempts_used ? '✅' : '📝'}</span><span class="grow"><b>แบบทดสอบท้ายบท</b><span class="small mute">${info}</span></span><em class="stag req">ต้องทำ</em>`;
+        const body = `${icoHtml('quiz', !!q.attempts_used)}<span class="grow"><b>แบบทดสอบท้ายบท</b><span class="small mute">${info}</span></span><em class="stag req">ต้องทำ</em><span class="chev">${c.locked ? '🔒' : '›'}</span>`;
         steps += c.locked ? `<div class="mstep lockd">${body}</div>` : `<a class="mstep t-quiz ${q.attempts_used ? 'ok' : ''}" href="#/${can || !q.attempts_used ? 'quiz/' + q.id : 'quizzes'}">${body}</a>`;
       }
       const total = c.items.filter(a => stage(a) !== 2 && stage(a) !== 3).length + (c.q ? 1 : 0);
@@ -600,7 +603,7 @@ async function weekCard(v) {
       return `<div class="mission ${c.complete ? 'done' : ''} ${c.locked ? 'locked' : ''} ${n === cur ? 'now' : ''}" data-n="${n}"><div class="mhead"><div class="mnum c${(n - 1) % 7}">${c.locked ? '🔒' : n}</div><h3>บทที่ ${n} · ${esc(title)}${n === cur ? ' <span class="chip ok">กำลังเรียน</span>' : ''}</h3><div class="mprog"><div class="bar"><i style="width:${pct(dn, total)}%"></i></div><span class="small">${c.complete ? '🎉 จบบทแล้ว' : dn + '/' + total + ' ขั้น'}</span></div></div>${lockMsg}<div class="msteps">${steps}</div></div>`;
     }).join('');
     const gen = (acts.filter(a => !chapOf(a))); // เอกสารทั่วไป
-    const genHtml = gen.length ? `<div class="mission"><div class="mhead"><div class="mnum">★</div><h3>เอกสารและกิจกรรมทั่วไป</h3></div><div class="msteps">${gen.map(a => `<a class="mstep t-doc ${isDone(a) ? 'ok' : ''}" href="#/learn/${a.id}"><span class="ico">${isDone(a) ? '✅' : ACT[a.type][0]}</span><span class="grow"><b>${esc(a.title)}</b><span class="small mute">${ACT[a.type][1]}</span></span><em class="stag rec">แนะนำ</em></a>`).join('')}</div></div>` : '';
+    const genHtml = gen.length ? `<div class="mission"><div class="mhead"><div class="mnum">★</div><h3>เอกสารและกิจกรรมทั่วไป</h3></div><div class="msteps">${gen.map(a => `<a class="mstep t-doc ${isDone(a) ? 'ok' : ''}" href="#/learn/${a.id}">${icoHtml(a.type === 'video' ? 'video' : 'doc', isDone(a))}<span class="grow"><b>${esc(a.title)}</b><span class="small mute">${ACT[a.type][1]}</span></span><em class="stag rec">แนะนำ</em><span class="chev">›</span></a>`).join('')}</div></div>` : '';
     const nextStep = cur ? (() => { const c = cs.st[cur]; const a = c.items.find(x => REQ(x) && !isDone(x)); return a ? '#/learn/' + a.id : c.q && !c.quizDone ? '#/quiz/' + c.q.id : null; })() : null;
     const say = !doneCh ? 'สวัสดีจ้า! เริ่มจากบทที่ 1 กันเลย' : doneCh === cs.nums.length ? 'สุดยอด! จบครบทุกบทแล้ว 🎉' : `เก่งมาก! จบแล้ว ${doneCh} บท เหลืออีก ${cs.nums.length - doneCh} บท`;
     v.innerHTML = `<div class="lgrid"><aside class="lside"><div class="lbox"><img class="lhero" src="img/hero-digi.jpg" alt="น้องดิจิ มาสคอตประจำวิชา"><div class="lribbon">🧭 เส้นทางการเรียนรู้</div><p class="lsub">เรียนทีละบท: อ่านเนื้อหา → ทำงาน → ส่งแบบทดสอบท้ายบท แล้วบทถัดไปจะเปิดเอง</p><div class="lsay">${esc(say)}</div><div class="lstats"><div><span class="e">⭐</span><b>${xpDone * 10}</b><span>XP</span></div><div><span class="e">📚</span><b>${doneCh}/${cs.nums.length}</b><span>บทที่จบ</span></div></div><div class="bar big"><i style="width:${pct(doneCh, cs.nums.length)}%"></i></div></div>${cur ? `<div class="lnext"><span>🎯 ทำต่อที่นี่</span><b>บทที่ ${cur}</b>${nextStep ? `<a class="btn" href="${nextStep}">เริ่มเลย ›</a>` : ''}</div>` : ''}<div class="lkey"><span><em class="stag req">ต้องทำ</em> ต้องทำให้ครบ</span><span><em class="stag rec">แนะนำ</em> ช่วยให้เข้าใจ ไม่บังคับ</span></div></aside><section class="lmain">${cards + genHtml || '<div class="card empty">อาจารย์ยังไม่ได้เพิ่มเนื้อหา</div>'}</section></div>`;
