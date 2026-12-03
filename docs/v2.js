@@ -524,3 +524,129 @@ async function weekCard(v) {
   const hello = v.querySelector('.hhello');
   if (hello) hello.insertAdjacentHTML('afterend', html); else v.insertAdjacentHTML('afterbegin', html);
 }
+
+/* ============ v3.34 เรียนทีละบท: เรียงเมนูใหม่ · ล็อกบท · ถัดไป/ก่อนหน้า ============ */
+{
+  const chapOf = a => { const m = /บทที่\s*(\d+)/.exec(a.title || ''); return m ? Number(m[1]) : 0; };
+  const isDone = a => !!(a.progress && a.progress.done);
+  const isWork = a => a.type === 'reading' && /เวิร์กชอป|แบบฝึกหัดในชั้นเรียน/.test(a.title);
+  // ลำดับขั้นในบท: เนื้อหา → เอกสาร → สไลด์ → วิดีโอ → บัตรคำ/เกม → งาน → (แบบทดสอบ)
+  const stage = a => isWork(a) ? 6 : a.type === 'reading' ? 1 : /สไลด์/.test(a.title) && ['document', 'link'].includes(a.type) ? 3 : ['document', 'link'].includes(a.type) ? 2 : a.type === 'video' ? 4 : 5;
+  const REQ = a => stage(a) === 1 || stage(a) === 6; // ต้องทำ: เนื้อหา, งาน (+ แบบทดสอบ)
+  const quizOf = (qz, n) => (qz || []).find(q => new RegExp('^แบบทดสอบท้ายบท\\s*บทที่\\s*' + n + '(?!\\d)').test(q.title));
+
+  // สรุปสถานะทุกบท: ใครจบบทไหน บทไหนล็อก
+  function chapState(acts, qz) {
+    const chs = {};
+    acts.forEach(a => (chs[chapOf(a)] ||= []).push(a));
+    (qz || []).forEach(q => { const m = /^แบบทดสอบท้ายบท\s*บทที่\s*(\d+)/.exec(q.title); if (m) (chs[Number(m[1])] ||= []); });
+    const nums = Object.keys(chs).map(Number).filter(Boolean).sort((a, b) => a - b);
+    const st = {};
+    nums.forEach((n, i) => {
+      const items = (chs[n] || []).slice().sort((a, b) => stage(a) - stage(b) || a.id - b.id);
+      const q = quizOf(qz, n), rd = items.find(a => stage(a) === 1);
+      const quizDone = !!(q && q.attempts_used >= 1);
+      const complete = q ? quizDone : (rd ? isDone(rd) : items.length > 0 && items.every(isDone));
+      const touched = items.some(isDone) || quizDone;       // เคยเรียนแล้ว → ไม่ล็อกย้อนหลัง
+      const prev = i ? st[nums[i - 1]] : null;
+      st[n] = { n, items, q, rd, quizDone, complete, locked: !!prev && !prev.complete && !touched, prevN: i ? nums[i - 1] : null };
+    });
+    return { chs, nums, st };
+  }
+  S.chapState = chapState;
+
+  async function loadAll() {
+    const [acts, qz] = await Promise.all([GET('/api/activities'), GET('/api/quizzes').catch(() => [])]);
+    S.learn = acts; S.lqz = qz; return { acts, qz, cs: chapState(acts, qz) };
+  }
+
+  // รายการขั้นทั้งหมดตามลำดับ (ใช้ทำปุ่มถัดไป/ก่อนหน้า) เฉพาะบทที่ไม่ล็อก
+  function flatSteps(cs) {
+    const out = [];
+    cs.nums.forEach(n => { const c = cs.st[n]; if (c.locked) return; c.items.forEach(a => out.push({ href: '#/learn/' + a.id, id: a.id, name: stepLabel(a) })); if (c.q) out.push({ href: '#/quiz/' + c.q.id, id: 'q' + c.q.id, name: 'แบบทดสอบท้ายบท ' + n }); });
+    return out;
+  }
+  function stepLabel(a) {
+    const n = stage(a);
+    return n === 1 ? 'เนื้อหาบทเรียน' : n === 2 ? 'เอกสารประกอบการสอน' : n === 3 ? 'สไลด์' : n === 4 ? 'วิดีโอ' : n === 5 ? (a.type === 'flash' ? 'บัตรคำทบทวน' : 'เกมทบทวน') : 'งานประจำบท';
+  }
+  const ICON = { 1: '📖', 2: '📄', 3: '🖼️', 4: '🎬', 5: '🗂️', 6: '✍️' };
+
+  SV.learn = async (v, [id]) => {
+    const { acts, qz, cs } = await loadAll();
+    if (id) return learnItem(v, acts.find(x => x.id === Number(id)), cs);
+    const xpDone = acts.filter(a => stage(a) !== 2 && stage(a) !== 3 && isDone(a)).length;
+    const cur = cs.nums.find(n => !cs.st[n].complete && !cs.st[n].locked);
+    const doneCh = cs.nums.filter(n => cs.st[n].complete).length;
+    const cards = cs.nums.map(n => {
+      const c = cs.st[n], rd = c.rd;
+      const title = (rd ? rd.title.replace(/^📖\s*บทเรียน\s*/, '') : 'บทที่ ' + n).replace(/^บทที่\s*\d+\s*/, '') || 'บทที่ ' + n;
+      const stepHtml = (a, i) => {
+        const req = REQ(a), dn = isDone(a);
+        const tag = `<em class="stag ${req ? 'req' : 'rec'}">${req ? 'ต้องทำ' : 'แนะนำ'}</em>`;
+        const body = `<span class="ico">${dn ? '✅' : ICON[stage(a)]}</span><span class="grow"><b>${stage(a) === 6 ? esc(a.title.replace(/^[🛠️✍️\s]+/u, '').replace(/^บทที่\s*\d+\s*(\(ต่อ\))?\s*/, '')) : stepLabel(a)}</b><span class="small mute">${stage(a) === 1 || stage(a) === 6 ? ACT[a.type][1] : esc(a.title.replace(/^[🗂📖\s]+/u, '').replace(/^บทที่\s*\d+\s*[^—]*—\s*/, '')).slice(0, 60)}${a.progress && a.progress.best != null ? ' · ' + a.progress.best + '%' : ''}</span></span>${tag}`;
+        return c.locked ? `<div class="mstep lockd">${body}</div>` : `<a class="mstep t-${stage(a) === 1 ? 'reading' : stage(a) === 5 ? 'game' : 'doc'} ${dn ? 'ok' : ''}" href="#/learn/${a.id}">${body}</a>`;
+      };
+      let steps = c.items.map(stepHtml).join('');
+      if (c.q) {
+        const q = c.q, once = q.max_attempts === 1, can = q.attempts_used < q.max_attempts;
+        const info = q.attempts_used ? (q.best != null ? `ส่งแล้ว · ได้ ${q.best}/${q.max}` : 'ส่งแล้ว') : (once ? 'ทำได้ครั้งเดียว · นับคะแนน' : q.category === 'practice' ? 'แบบฝึกหัด ไม่นับคะแนน' : 'ทำแล้วนับคะแนน');
+        const body = `<span class="ico">${q.attempts_used ? '✅' : '📝'}</span><span class="grow"><b>แบบทดสอบท้ายบท</b><span class="small mute">${info}</span></span><em class="stag req">ต้องทำ</em>`;
+        steps += c.locked ? `<div class="mstep lockd">${body}</div>` : `<a class="mstep t-quiz ${q.attempts_used ? 'ok' : ''}" href="#/${can || !q.attempts_used ? 'quiz/' + q.id : 'quizzes'}">${body}</a>`;
+      }
+      const total = c.items.filter(a => stage(a) !== 2 && stage(a) !== 3).length + (c.q ? 1 : 0);
+      const dn = c.items.filter(a => stage(a) !== 2 && stage(a) !== 3 && isDone(a)).length + (c.q && c.q.attempts_used ? 1 : 0);
+      const lockMsg = c.locked ? `<div class="lockmsg">🔒 ยังเปิดไม่ได้ — ทำบทที่ ${c.prevN} ให้จบก่อน (อ่านเนื้อหาและส่งแบบทดสอบท้ายบท)</div>` : '';
+      return `<div class="mission ${c.complete ? 'done' : ''} ${c.locked ? 'locked' : ''} ${n === cur ? 'now' : ''}" data-n="${n}"><div class="mhead"><div class="mnum c${(n - 1) % 7}">${c.locked ? '🔒' : n}</div><h3>บทที่ ${n} · ${esc(title)}${n === cur ? ' <span class="chip ok">กำลังเรียน</span>' : ''}</h3><div class="mprog"><div class="bar"><i style="width:${pct(dn, total)}%"></i></div><span class="small">${c.complete ? '🎉 จบบทแล้ว' : dn + '/' + total + ' ขั้น'}</span></div></div>${lockMsg}<div class="msteps">${steps}</div></div>`;
+    }).join('');
+    const gen = (acts.filter(a => !chapOf(a))); // เอกสารทั่วไป
+    const genHtml = gen.length ? `<div class="mission"><div class="mhead"><div class="mnum">★</div><h3>เอกสารและกิจกรรมทั่วไป</h3></div><div class="msteps">${gen.map(a => `<a class="mstep t-doc ${isDone(a) ? 'ok' : ''}" href="#/learn/${a.id}"><span class="ico">${isDone(a) ? '✅' : ACT[a.type][0]}</span><span class="grow"><b>${esc(a.title)}</b><span class="small mute">${ACT[a.type][1]}</span></span><em class="stag rec">แนะนำ</em></a>`).join('')}</div></div>` : '';
+    const nextStep = cur ? (() => { const c = cs.st[cur]; const a = c.items.find(x => REQ(x) && !isDone(x)); return a ? '#/learn/' + a.id : c.q && !c.quizDone ? '#/quiz/' + c.q.id : null; })() : null;
+    const say = !doneCh ? 'สวัสดีจ้า! เริ่มจากบทที่ 1 กันเลย' : doneCh === cs.nums.length ? 'สุดยอด! จบครบทุกบทแล้ว 🎉' : `เก่งมาก! จบแล้ว ${doneCh} บท เหลืออีก ${cs.nums.length - doneCh} บท`;
+    v.innerHTML = `<div class="lgrid"><aside class="lside"><div class="lbox"><img class="lhero" src="img/hero-digi.jpg" alt="น้องดิจิ มาสคอตประจำวิชา"><div class="lribbon">🧭 เส้นทางการเรียนรู้</div><p class="lsub">เรียนทีละบท: อ่านเนื้อหา → ทำงาน → ส่งแบบทดสอบท้ายบท แล้วบทถัดไปจะเปิดเอง</p><div class="lsay">${esc(say)}</div><div class="lstats"><div><span class="e">⭐</span><b>${xpDone * 10}</b><span>XP</span></div><div><span class="e">📚</span><b>${doneCh}/${cs.nums.length}</b><span>บทที่จบ</span></div></div><div class="bar big"><i style="width:${pct(doneCh, cs.nums.length)}%"></i></div></div>${cur ? `<div class="lnext"><span>🎯 ทำต่อที่นี่</span><b>บทที่ ${cur}</b>${nextStep ? `<a class="btn" href="${nextStep}">เริ่มเลย ›</a>` : ''}</div>` : ''}<div class="lkey"><span><em class="stag req">ต้องทำ</em> ต้องทำให้ครบ</span><span><em class="stag rec">แนะนำ</em> ช่วยให้เข้าใจ ไม่บังคับ</span></div></aside><section class="lmain">${cards + genHtml || '<div class="card empty">อาจารย์ยังไม่ได้เพิ่มเนื้อหา</div>'}</section></div>`;
+  };
+
+  // หน้าบทเรียนรายขั้น: ตรวจล็อก + ปุ่มก่อนหน้า/ถัดไป/หน้าแรก
+  const _li = learnItem;
+  async function learnItem2(v, a, cs) {
+    if (!a) return _li(v, a);
+    cs = cs || (await loadAll()).cs;
+    const n = chapOf(a), c = n ? cs.st[n] : null;
+    if (c && c.locked) { v.innerHTML = `<a href="#/learn">← เรียนรู้ทั้งหมด</a><div class="card mt center"><h2>🔒 บทที่ ${n} ยังไม่เปิด</h2><p>ต้องทำบทที่ ${c.prevN} ให้จบก่อน (อ่านเนื้อหาและส่งแบบทดสอบท้ายบท) บทนี้จึงจะเปิดให้เรียน</p><a class="btn" href="#/learn">กลับไปที่เส้นทางการเรียนรู้</a></div>`; return; }
+    await _li(v, a);
+    const flat = flatSteps(cs), i = flat.findIndex(x => x.id === a.id);
+    const prev = i > 0 ? flat[i - 1] : null, next = i >= 0 && i < flat.length - 1 ? flat[i + 1] : null;
+    v.insertAdjacentHTML('beforeend', `<div class="lnav">${prev ? `<a class="btn sec" href="${prev.href}">‹ ก่อนหน้า<small>${esc(prev.name)}</small></a>` : '<span></span>'}<a class="btn sec" href="#/learn">🏠 หน้าแรกบทเรียน</a>${next ? `<a class="btn" href="${next.href}">ถัดไป ›<small>${esc(next.name)}</small></a>` : '<span></span>'}</div>`);
+  }
+  learnItem = learnItem2; // eslint-disable-line no-func-assign
+
+  // ครู: ปุ่มตั้งแบบทดสอบท้ายบทให้นับคะแนนและทำได้ครั้งเดียว (เฉพาะที่ยังไม่มีใครทำ)
+  const _tq = TV.quizzes;
+  TV.quizzes = async (v, args) => {
+    await _tq(v, args);
+    if (args && args[0]) return;
+    v.insertAdjacentHTML('afterbegin', `<div class="card" style="border-left:6px solid #ffc21a"><h3>📝 แบบทดสอบท้ายบท: ให้นับคะแนน (ทำได้ครั้งเดียว)</h3><p class="small mute">เปลี่ยนแบบทดสอบท้ายบทที่ยังไม่มีนักศึกษาคนใดส่ง จากแบบฝึกหัดไม่นับคะแนน เป็นแบบทดสอบนับคะแนนที่ทำได้ครั้งเดียว ระบบเฉลี่ยทุกบทเป็น “ทดสอบย่อย” 20 คะแนน · ชุดที่มีคนทำแล้วจะไม่ถูกแก้ (คะแนนเดิมอยู่ครบ)</p><button class="btn" data-act="qconv">ตั้งค่าแบบทดสอบท้ายบททั้งหมด</button></div>`);
+  };
+  A.qconv = () => safe(async () => {
+    const all = await GET('/api/quizzes');
+    const tgt = all.filter(q => /^แบบทดสอบท้ายบท/.test(q.title));
+    const todo = tgt.filter(q => !q.attempts && (q.category !== 'quiz' || q.max_attempts !== 1));
+    const used = tgt.filter(q => q.attempts);
+    if (!todo.length) { toast(tgt.length ? 'ตั้งค่าครบแล้ว หรือมีนักศึกษาทำแล้วจึงไม่แก้' : 'ไม่พบแบบทดสอบท้ายบท', !tgt.length); return; }
+    if (!confirm(`จะเปลี่ยน ${todo.length} ชุด เป็น “นับคะแนน · ทำได้ครั้งเดียว”${used.length ? `\n(ข้ามอีก ${used.length} ชุดที่มีนักศึกษาทำแล้ว)` : ''}\n\nดำเนินการต่อ?`)) return;
+    for (const q of todo) await api('PUT', `/api/quizzes/${q.id}`, { section_id: q.section_id, title: q.title, category: 'quiz', week: q.week, duration_min: q.duration_min, max_attempts: 1, shuffle: q.shuffle, show_answers: q.show_answers, published: q.published, open_at: q.open_at, close_at: q.close_at, questions: q.questions });
+    toast(`ตั้งค่าแล้ว ${todo.length} ชุด`); render();
+  });
+}
+
+{
+  const _sq = SV.quiz;
+  SV.quiz = async (v, args) => {
+    const id = args && args[0], q = (S.lqz || []).find(x => x.id === Number(id));
+    if (q && q.max_attempts === 1 && !q.attempts_used && !confirmedQuiz[id]) {
+      if (!confirm('แบบทดสอบนี้ “ทำได้ครั้งเดียว” และนับเป็นคะแนน\nเมื่อกดตกลงแล้วจะเริ่มจับเวลาทันที (' + q.duration_min + ' นาที) แม้ปิดหน้าเว็บเวลาก็เดินต่อ\n\nพร้อมเริ่มทำใช่ไหม?')) { location.hash = '#/learn'; return; }
+      confirmedQuiz[id] = true;
+    }
+    return _sq(v, args);
+  };
+}
