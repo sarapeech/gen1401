@@ -589,7 +589,7 @@ async function weekCard(v) {
         const gameKind = a.type === 'match' ? 'เกมจับคู่' : a.type === 'sort' ? 'เกมจัดหมวดหมู่' : a.type === 'speed' ? 'ควิซจริง/เท็จ' : null;
         const body = `${icoHtml(ICON[stage(a)], dn)}<span class="grow"><b>${stage(a) === 6 ? esc(a.title.replace(/^[🛠️✍️\s]+/u, '').replace(/^บทที่\s*\d+\s*(\(ต่อ\))?\s*/, '')) : gameKind ? gameKind : stepLabel(a)}</b><span class="small mute">${tag}${SUB[stage(a)]}${a.progress && a.progress.best != null ? ' · ได้ ' + a.progress.best + '%' : ''}</span></span><span class="chev">›</span>`;
         const cls = `t-${stage(a) === 1 ? 'reading' : stage(a) === 5 ? 'game' : 'doc'} ${dn ? 'ok' : ''}`;
-        return c.locked ? `<a class="mstep ${cls} islocked" href="#" data-act="lockhint" data-n="${n}">${body}</a>` : `<a class="mstep ${cls}" href="#/learn/${a.id}">${body}</a>`;
+        return c.locked && ![2, 3, 4].includes(stage(a)) ? `<a class="mstep ${cls} islocked" href="#" data-act="lockhint" data-n="${n}">${body}</a>` : `<a class="mstep ${cls}" href="#/learn/${a.id}">${body}</a>`;
       };
       let steps = c.items.map(stepHtml).join('');
       if (c.q) {
@@ -616,7 +616,7 @@ async function weekCard(v) {
     if (!a) return _li(v, a);
     cs = cs || (await loadAll()).cs;
     const n = chapOf(a), c = n ? cs.st[n] : null;
-    if (c && c.locked) { v.innerHTML = `<a href="#/learn">← เรียนรู้ทั้งหมด</a><div class="card mt center"><h2>🔒 บทที่ ${n} ยังไม่เปิด</h2><p>ต้องทำบทที่ ${c.prevN} ให้จบก่อน (อ่านเนื้อหาและส่งแบบทดสอบท้ายบท) บทนี้จึงจะเปิดให้เรียน</p><a class="btn" href="#/learn">กลับไปที่เส้นทางการเรียนรู้</a></div>`; return; }
+    if (c && c.locked && ![2, 3, 4].includes(stage(a))) { v.innerHTML = `<a href="#/learn">← เรียนรู้ทั้งหมด</a><div class="card mt center"><h2>🔒 บทที่ ${n} ยังไม่เปิด</h2><p>ต้องทำบทที่ ${c.prevN} ให้จบก่อน (อ่านเนื้อหาและส่งแบบทดสอบท้ายบท) บทนี้จึงจะเปิดให้เรียน</p><a class="btn" href="#/learn">กลับไปที่เส้นทางการเรียนรู้</a></div>`; return; }
     await _li(v, a);
     const flat = flatSteps(cs), i = flat.findIndex(x => x.id === a.id);
     const prev = i > 0 ? flat[i - 1] : null, next = i >= 0 && i < flat.length - 1 ? flat[i + 1] : null;
