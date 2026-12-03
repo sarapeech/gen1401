@@ -479,3 +479,15 @@ body.tch main{max-width:1440px}
 .lmain .mstep{min-width:0;max-width:100%;box-sizing:border-box}
 .lmain .mission{max-width:100%;box-sizing:border-box}
 @media(max-width:700px){.lmain .msteps{padding:.35rem .6rem .9rem}.lmain .mstep{gap:.6rem;padding:.7rem .75rem}.lmain .mstep .ico{flex-basis:52px;width:52px}.lmain .mstep .stag{font-size:.68rem;padding:.12rem .45rem}.lmain .mstep .chev{flex-basis:30px;width:30px;height:30px}}
+
+/* v3.37 บทที่ล็อก: สีสดตามปกติ + ป้ายกุญแจ + ป๊อปอัปแนะนำ */
+.lmain .mission.locked{background:#fff}
+.lmain .mission.locked .mhead{background:linear-gradient(90deg,#e6efff,#f4f8ff)}
+.lmain .mission.locked .mhead h3{color:#12306b}
+.lmain .mission.locked .mnum{background:#1d4fbf;box-shadow:0 2px 8px rgba(29,79,191,.35)}
+.lockchip{background:#fff1c9;color:#7a5200;font-size:.82rem;font-weight:700;border:1px solid #f1d27a;vertical-align:middle;margin-left:.4rem}
+.lmain .mstep.islocked{cursor:pointer;pointer-events:auto}
+.lmain .mstep.islocked .ico::after{content:"🔒";position:absolute;right:-6px;top:-6px;font-size:.95rem;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+.lmain .mstep.islocked .chev{background:linear-gradient(135deg,#9aa9c9,#7889ad);box-shadow:none}
+.lmain .mstep.islocked:hover{transform:none;box-shadow:0 2px 8px rgba(30,80,160,.07)}
+.lmain .mission.locked .mstep .ico img{filter:none}

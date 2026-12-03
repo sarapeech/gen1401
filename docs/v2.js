@@ -587,20 +587,21 @@ async function weekCard(v) {
         const req = REQ(a), dn = isDone(a);
         const tag = `<em class="stag ${req ? 'req' : 'rec'}">${req ? 'ต้องทำ' : 'แนะนำ'}</em>`;
         const gameKind = a.type === 'match' ? 'เกมจับคู่' : a.type === 'sort' ? 'เกมจัดหมวดหมู่' : a.type === 'speed' ? 'ควิซจริง/เท็จ' : null;
-        const body = `${icoHtml(ICON[stage(a)], dn)}<span class="grow"><b>${stage(a) === 6 ? esc(a.title.replace(/^[🛠️✍️\s]+/u, '').replace(/^บทที่\s*\d+\s*(\(ต่อ\))?\s*/, '')) : gameKind ? gameKind : stepLabel(a)}</b><span class="small mute">${SUB[stage(a)]}${a.progress && a.progress.best != null ? ' · ได้ ' + a.progress.best + '%' : ''}</span></span>${tag}<span class="chev">${c.locked ? '🔒' : '›'}</span>`;
-        return c.locked ? `<div class="mstep lockd">${body}</div>` : `<a class="mstep t-${stage(a) === 1 ? 'reading' : stage(a) === 5 ? 'game' : 'doc'} ${dn ? 'ok' : ''}" href="#/learn/${a.id}">${body}</a>`;
+        const body = `${icoHtml(ICON[stage(a)], dn)}<span class="grow"><b>${stage(a) === 6 ? esc(a.title.replace(/^[🛠️✍️\s]+/u, '').replace(/^บทที่\s*\d+\s*(\(ต่อ\))?\s*/, '')) : gameKind ? gameKind : stepLabel(a)}</b><span class="small mute">${SUB[stage(a)]}${a.progress && a.progress.best != null ? ' · ได้ ' + a.progress.best + '%' : ''}</span></span>${tag}<span class="chev">›</span>`;
+        const cls = `t-${stage(a) === 1 ? 'reading' : stage(a) === 5 ? 'game' : 'doc'} ${dn ? 'ok' : ''}`;
+        return c.locked ? `<a class="mstep ${cls} islocked" href="#" data-act="lockhint" data-n="${n}">${body}</a>` : `<a class="mstep ${cls}" href="#/learn/${a.id}">${body}</a>`;
       };
       let steps = c.items.map(stepHtml).join('');
       if (c.q) {
         const q = c.q, once = q.max_attempts === 1, can = q.attempts_used < q.max_attempts;
         const info = q.attempts_used ? (q.best != null ? `ส่งแล้ว · ได้ ${q.best}/${q.max}` : 'ส่งแล้ว') : (once ? 'ทำได้ครั้งเดียว · นับคะแนน' : q.category === 'practice' ? 'แบบฝึกหัด ไม่นับคะแนน' : 'ทำแล้วนับคะแนน');
-        const body = `${icoHtml('quiz', !!q.attempts_used)}<span class="grow"><b>แบบทดสอบท้ายบท</b><span class="small mute">${info}</span></span><em class="stag req">ต้องทำ</em><span class="chev">${c.locked ? '🔒' : '›'}</span>`;
-        steps += c.locked ? `<div class="mstep lockd">${body}</div>` : `<a class="mstep t-quiz ${q.attempts_used ? 'ok' : ''}" href="#/${can || !q.attempts_used ? 'quiz/' + q.id : 'quizzes'}">${body}</a>`;
+        const body = `${icoHtml('quiz', !!q.attempts_used)}<span class="grow"><b>แบบทดสอบท้ายบท</b><span class="small mute">${info}</span></span><em class="stag req">ต้องทำ</em><span class="chev">›</span>`;
+        steps += c.locked ? `<a class="mstep t-quiz islocked" href="#" data-act="lockhint" data-n="${n}">${body}</a>` : `<a class="mstep t-quiz ${q.attempts_used ? 'ok' : ''}" href="#/${can || !q.attempts_used ? 'quiz/' + q.id : 'quizzes'}">${body}</a>`;
       }
       const total = c.items.filter(a => stage(a) !== 2 && stage(a) !== 3).length + (c.q ? 1 : 0);
       const dn = c.items.filter(a => stage(a) !== 2 && stage(a) !== 3 && isDone(a)).length + (c.q && c.q.attempts_used ? 1 : 0);
-      const lockMsg = c.locked ? `<div class="lockmsg">🔒 ยังเปิดไม่ได้ — ทำบทที่ ${c.prevN} ให้จบก่อน (อ่านเนื้อหาและส่งแบบทดสอบท้ายบท)</div>` : '';
-      return `<div class="mission ${c.complete ? 'done' : ''} ${c.locked ? 'locked' : ''} ${n === cur ? 'now' : ''}" data-n="${n}"><div class="mhead"><div class="mnum c${(n - 1) % 7}">${c.locked ? '🔒' : n}</div><h3>บทที่ ${n} · ${esc(title)}${n === cur ? ' <span class="chip ok">กำลังเรียน</span>' : ''}</h3><div class="mprog"><div class="bar"><i style="width:${pct(dn, total)}%"></i></div><span class="small">${c.complete ? '🎉 จบบทแล้ว' : dn + '/' + total + ' ขั้น'}</span></div></div>${lockMsg}<div class="msteps">${steps}</div></div>`;
+      const lockMsg = '';
+      return `<div class="mission ${c.complete ? 'done' : ''} ${c.locked ? 'locked' : ''} ${n === cur ? 'now' : ''}" data-n="${n}"><div class="mhead"><div class="mnum c${(n - 1) % 7}">${n}</div><h3>บทที่ ${n} · ${esc(title)}${c.locked ? ' <span class="chip lockchip">🔒 ทำบทที่ ' + c.prevN + ' ให้จบก่อน</span>' : ''}${n === cur ? ' <span class="chip ok">กำลังเรียน</span>' : ''}</h3><div class="mprog"><div class="bar"><i style="width:${pct(dn, total)}%"></i></div><span class="small">${c.complete ? '🎉 จบบทแล้ว' : dn + '/' + total + ' ขั้น'}</span></div></div>${lockMsg}<div class="msteps">${steps}</div></div>`;
     }).join('');
     const gen = (acts.filter(a => !chapOf(a))); // เอกสารทั่วไป
     const genHtml = gen.length ? `<div class="mission"><div class="mhead"><div class="mnum">★</div><h3>เอกสารและกิจกรรมทั่วไป</h3></div><div class="msteps">${gen.map(a => `<a class="mstep t-doc ${isDone(a) ? 'ok' : ''}" href="#/learn/${a.id}">${icoHtml(a.type === 'video' ? 'video' : 'doc', isDone(a))}<span class="grow"><b>${esc(a.title)}</b><span class="small mute">${ACT[a.type][1]}</span></span><em class="stag rec">แนะนำ</em><span class="chev">›</span></a>`).join('')}</div></div>` : '';
@@ -651,5 +652,20 @@ async function weekCard(v) {
       confirmedQuiz[id] = true;
     }
     return _sq(v, args);
+  };
+}
+
+{
+  function nextTodo(cs, n) {
+    const c = cs.st[n]; if (!c) return null;
+    const rd = c.rd && !(c.rd.progress && c.rd.progress.done) ? c.rd : null;
+    if (c.q && !c.quizDone) { if (rd) return { href: '#/learn/' + rd.id, what: 'อ่านเนื้อหาบทที่ ' + n }; return { href: '#/quiz/' + c.q.id, what: 'ทำแบบทดสอบท้ายบทที่ ' + n }; }
+    if (rd) return { href: '#/learn/' + rd.id, what: 'อ่านเนื้อหาบทที่ ' + n };
+    return { href: '#/learn', what: 'กลับหน้าเรียนรู้' };
+  }
+  A.lockhint = el => {
+    const n = Number(el.dataset.n), cs = S.chapState(S.learn || [], S.lqz || []), c = cs.st[n]; if (!c) return;
+    const t = nextTodo(cs, c.prevN);
+    modal(`<div class="center"><div style="font-size:3rem">🔒</div><h2>ทำบทที่ ${c.prevN} ให้จบก่อนนะ</h2><p>บทที่ ${n} จะเปิดให้เรียนเมื่อคุณ<b>อ่านเนื้อหา</b>และ<b>ส่งแบบทดสอบท้ายบท</b>ของบทที่ ${c.prevN} เรียบร้อยแล้ว</p><div class="row" style="justify-content:center;gap:.6rem"><a class="btn" href="${t.href}" onclick="closeModal()">▶ ${esc(t.what)}</a><button class="btn sec" type="button" data-act="close">ไว้ก่อน</button></div></div>`);
   };
 }
