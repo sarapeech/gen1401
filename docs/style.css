@@ -528,3 +528,27 @@ body.tch main{max-width:1440px}
   .lbox .lsay{font-size:.92rem;padding:.55rem .8rem}
   .lkey{flex-direction:row;flex-wrap:wrap;gap:.6rem;margin:.2rem 0 .1rem}
 }
+
+/* v3.39 แบนเนอร์เส้นทางการเรียนรู้ (ภาพพื้นหลัง + ข้อความจริงจากโค้ด) */
+.lside.lban{position:static!important;display:block!important}
+.lbanner{position:relative;border-radius:28px;overflow:hidden;background:#cfe8fd url(img/learn-banner.jpg) no-repeat;background-size:100% auto;background-position:left top;padding-top:37.5%;box-shadow:0 6px 20px rgba(30,80,160,.18);display:flex;flex-direction:column;gap:.7rem;padding-bottom:.9rem}
+.lbanner .lbcard{margin:0 .8rem;background:rgba(255,255,255,.93);border-radius:24px;padding:.7rem .8rem .9rem;box-shadow:0 4px 14px rgba(30,80,160,.16);min-width:0}
+.lbanner .lribbon{margin:0 0 .5rem;display:flex;align-items:center;justify-content:space-between;text-align:left;border-radius:999px;padding:.45rem .5rem .45rem 1rem;font-size:1.15rem}
+.lbanner .lrchev{font-style:normal;display:inline-grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.8);font-size:1.1rem;line-height:1}
+.lbanner .lsub{text-align:left;margin:.1rem .2rem .5rem;font-size:.95rem}
+.lbanner .lsay{margin:0 0 .6rem;text-align:left;padding:.55rem 1rem}
+.lbanner .lstats{grid-template-columns:repeat(2,1fr);margin:0 0 .6rem}
+.lbanner .lstats div+div{border-left:1px solid var(--line)}
+.lbanner .bar{margin:0}
+.lbanner .lnext{margin:0 .8rem;background:rgba(255,232,240,.95);border-radius:22px;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem .8rem;padding:.7rem 1rem}
+.lbanner .lnext b{font-size:1.25rem;color:#12306b}
+.lbanner .lnext .btn{background:linear-gradient(#3f84f0,#1f50b3);border-color:#1f50b3;color:#fff;border-radius:999px;padding:.55rem 1.3rem;font-weight:700;box-shadow:0 3px 8px rgba(31,80,179,.35)}
+.lside.lban .lkey{margin:.8rem .3rem 0;display:flex;flex-wrap:wrap;gap:.5rem 1.2rem}
+@media(min-width:1000px){
+  .lbanner{padding-top:0;min-height:300px;display:grid;grid-template-columns:minmax(0,1fr) 250px;align-items:center;gap:1rem;background-size:cover;background-position:left 70%;padding:1rem 1.1rem 1rem 36%}
+  .lbanner .lbcard,.lbanner .lnext{margin:0}
+  .lbanner .lnext{flex-direction:column;align-items:stretch;justify-content:center;padding:1rem;gap:.5rem}
+  .lbanner .lnext .btn{text-align:center}
+}
+@media(min-width:1000px) and (max-width:1600px){.lside.lban{grid-template-columns:none!important}.lbanner{padding-left:35%;min-height:270px}}
+@media(max-width:560px){.lbanner .lsub{display:block;font-size:.85rem}.lbanner .lribbon{font-size:1.05rem}.lbanner .lbcard,.lbanner .lnext{margin:0 .55rem}}
