@@ -622,6 +622,20 @@ async function weekCard(v) {
     if (c && c.locked && ![2, 3, 4].includes(stage(a))) { v.innerHTML = `<a href="#/learn">← เรียนรู้ทั้งหมด</a><div class="card mt center"><h2>🔒 บทที่ ${n} ยังไม่เปิด</h2><p>ต้องทำบทที่ ${c.prevN} ให้จบก่อน (อ่านเนื้อหาและส่งแบบทดสอบท้ายบท) บทนี้จึงจะเปิดให้เรียน</p><a class="btn" href="#/learn">กลับไปที่เส้นทางการเรียนรู้</a></div>`; return; }
     if (c && c.needRead && stage(a) === 6) { v.innerHTML = `<a href="#/learn">← เรียนรู้ทั้งหมด</a><div class="card mt center"><h2>📖 อ่านเนื้อหาบทที่ ${n} ก่อน</h2><p>ต้องอ่านเนื้อหาบทที่ ${n} แล้วกด “ฉันเรียนรู้เนื้อหานี้แล้ว” จึงจะทำงานประจำบทและส่งใบงานได้</p><a class="btn" href="#/learn/${c.rd.id}">▶ ไปอ่านเนื้อหาบทที่ ${n}</a></div>`; return; }
     await _li(v, a);
+    if (c && stage(a) === 1 && n >= READ_FIRST && !isDone(a)) {   // ต้องอ่านอย่างน้อย 5 นาทีก่อนกดปุ่ม (เซิร์ฟเวอร์ตรวจซ้ำ)
+      const btn = v.querySelector('[data-act="lmark"]');
+      if (btn) {
+        btn.disabled = true; btn.textContent = '⏳ กำลังเริ่มจับเวลาอ่าน…';
+        let left = 300; try { left = (await POST(`/api/activities/${a.id}/open`, {})).wait; } catch (e) { /* ใช้ค่าเริ่มต้น */ }
+        const fmt = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+        const tick = () => {
+          if (!document.body.contains(btn)) return;
+          if (left <= 0) { btn.disabled = false; btn.textContent = '✓ ฉันเรียนรู้เนื้อหานี้แล้ว'; return; }
+          btn.textContent = `📖 อ่านเนื้อหาให้ละเอียด… ปุ่มจะกดได้ในอีก ${fmt(left)} นาที`; left--; setTimeout(tick, 1000);
+        };
+        tick();
+      }
+    }
     const flat = flatSteps(cs), i = flat.findIndex(x => x.id === a.id);
     const prev = i > 0 ? flat[i - 1] : null, next = i >= 0 && i < flat.length - 1 ? flat[i + 1] : null;
     v.insertAdjacentHTML('beforeend', `<div class="lnav">${prev ? `<a class="btn sec" href="${prev.href}">‹ ก่อนหน้า<small>${esc(prev.name)}</small></a>` : '<span></span>'}<a class="btn sec" href="#/learn">🏠 หน้าแรกบทเรียน</a>${next ? `<a class="btn" href="${next.href}">ถัดไป ›<small>${esc(next.name)}</small></a>` : '<span></span>'}</div>`);
