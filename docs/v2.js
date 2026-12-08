@@ -532,6 +532,7 @@ async function weekCard(v) {
   const isWork = a => a.type === 'reading' && /เวิร์กชอป|แบบฝึกหัดในชั้นเรียน/.test(a.title);
   // ลำดับขั้นในบท: เนื้อหา → เอกสาร → สไลด์ → วิดีโอ → บัตรคำ/เกม → งาน → (แบบทดสอบ)
   const stage = a => isWork(a) ? 6 : a.type === 'reading' ? 1 : /สไลด์/.test(a.title) && ['document', 'link'].includes(a.type) ? 3 : ['document', 'link'].includes(a.type) ? 2 : a.type === 'video' ? 4 : 5;
+  const READ_FIRST = 2;
   const REQ = a => stage(a) === 1 || stage(a) === 6; // ต้องทำ: เนื้อหา, งาน (+ แบบทดสอบ)
   const quizOf = (qz, n) => (qz || []).find(q => new RegExp('^แบบทดสอบท้ายบท\\s*บทที่\\s*' + n + '(?!\\d)').test(q.title));
 
@@ -549,7 +550,8 @@ async function weekCard(v) {
       const complete = q ? quizDone : (rd ? isDone(rd) : items.length > 0 && items.every(isDone));
       const touched = items.some(isDone) || quizDone;       // เคยเรียนแล้ว → ไม่ล็อกย้อนหลัง
       const prev = i ? st[nums[i - 1]] : null;
-      st[n] = { n, items, q, rd, quizDone, complete, locked: !!prev && !prev.complete && !touched, prevN: i ? nums[i - 1] : null };
+      const needRead = n >= READ_FIRST && !!rd && !isDone(rd);   // บทที่ 2 ขึ้นไป: ต้องอ่านเนื้อหาก่อนทำใบงาน/แบบทดสอบ
+      st[n] = { n, items, q, rd, quizDone, complete, needRead, locked: !!prev && !prev.complete && !touched, prevN: i ? nums[i - 1] : null };
     });
     return { chs, nums, st };
   }
@@ -589,6 +591,7 @@ async function weekCard(v) {
         const gameKind = a.type === 'match' ? 'เกมจับคู่' : a.type === 'sort' ? 'เกมจัดหมวดหมู่' : a.type === 'speed' ? 'ควิซจริง/เท็จ' : null;
         const body = `${icoHtml(ICON[stage(a)], dn)}<span class="grow"><b>${stage(a) === 6 ? esc(a.title.replace(/^[🛠️✍️\s]+/u, '').replace(/^บทที่\s*\d+\s*(\(ต่อ\))?\s*/, '')) : gameKind ? gameKind : stepLabel(a)}</b><span class="small mute">${tag}${SUB[stage(a)]}${a.progress && a.progress.best != null ? ' · ได้ ' + a.progress.best + '%' : ''}</span></span><span class="chev">›</span>`;
         const cls = `t-${stage(a) === 1 ? 'reading' : stage(a) === 5 ? 'game' : 'doc'} ${dn ? 'ok' : ''}`;
+        if (c.needRead && !c.locked && stage(a) === 6) return `<a class="mstep ${cls} islocked" href="#" data-act="lockhint" data-n="${n}" data-read="1">${body}</a>`;
         return c.locked && ![2, 3, 4].includes(stage(a)) ? `<a class="mstep ${cls} islocked" href="#" data-act="lockhint" data-n="${n}">${body}</a>` : `<a class="mstep ${cls}" href="#/learn/${a.id}">${body}</a>`;
       };
       let steps = c.items.map(stepHtml).join('');
@@ -596,7 +599,7 @@ async function weekCard(v) {
         const q = c.q, once = q.max_attempts === 1, can = q.attempts_used < q.max_attempts;
         const info = q.attempts_used ? (q.best != null ? `ส่งแล้ว · ได้ ${q.best}/${q.max}` : 'ส่งแล้ว') : (once ? 'ทำได้ครั้งเดียว · นับคะแนน' : q.category === 'practice' ? 'แบบฝึกหัด ไม่นับคะแนน' : 'ทำแล้วนับคะแนน');
         const body = `${icoHtml('quiz', !!q.attempts_used)}<span class="grow"><b>แบบทดสอบท้ายบท</b><span class="small mute"><em class="stag req">ต้องทำ</em>${info}</span></span><span class="chev">›</span>`;
-        steps += c.locked ? `<a class="mstep t-quiz islocked" href="#" data-act="lockhint" data-n="${n}">${body}</a>` : `<a class="mstep t-quiz ${q.attempts_used ? 'ok' : ''}" href="#/${can || !q.attempts_used ? 'quiz/' + q.id : 'quizzes'}">${body}</a>`;
+        steps += c.needRead && !c.locked ? `<a class="mstep t-quiz islocked" href="#" data-act="lockhint" data-n="${n}" data-read="1">${body}</a>` : c.locked ? `<a class="mstep t-quiz islocked" href="#" data-act="lockhint" data-n="${n}">${body}</a>` : `<a class="mstep t-quiz ${q.attempts_used ? 'ok' : ''}" href="#/${can || !q.attempts_used ? 'quiz/' + q.id : 'quizzes'}">${body}</a>`;
       }
       const total = c.items.filter(a => stage(a) !== 2 && stage(a) !== 3).length + (c.q ? 1 : 0);
       const dn = c.items.filter(a => stage(a) !== 2 && stage(a) !== 3 && isDone(a)).length + (c.q && c.q.attempts_used ? 1 : 0);
@@ -617,6 +620,7 @@ async function weekCard(v) {
     cs = cs || (await loadAll()).cs;
     const n = chapOf(a), c = n ? cs.st[n] : null;
     if (c && c.locked && ![2, 3, 4].includes(stage(a))) { v.innerHTML = `<a href="#/learn">← เรียนรู้ทั้งหมด</a><div class="card mt center"><h2>🔒 บทที่ ${n} ยังไม่เปิด</h2><p>ต้องทำบทที่ ${c.prevN} ให้จบก่อน (อ่านเนื้อหาและส่งแบบทดสอบท้ายบท) บทนี้จึงจะเปิดให้เรียน</p><a class="btn" href="#/learn">กลับไปที่เส้นทางการเรียนรู้</a></div>`; return; }
+    if (c && c.needRead && stage(a) === 6) { v.innerHTML = `<a href="#/learn">← เรียนรู้ทั้งหมด</a><div class="card mt center"><h2>📖 อ่านเนื้อหาบทที่ ${n} ก่อน</h2><p>ต้องอ่านเนื้อหาบทที่ ${n} แล้วกด “ฉันเรียนรู้เนื้อหานี้แล้ว” จึงจะทำงานประจำบทและส่งใบงานได้</p><a class="btn" href="#/learn/${c.rd.id}">▶ ไปอ่านเนื้อหาบทที่ ${n}</a></div>`; return; }
     await _li(v, a);
     const flat = flatSteps(cs), i = flat.findIndex(x => x.id === a.id);
     const prev = i > 0 ? flat[i - 1] : null, next = i >= 0 && i < flat.length - 1 ? flat[i + 1] : null;
@@ -647,6 +651,7 @@ async function weekCard(v) {
   const _sq = SV.quiz;
   SV.quiz = async (v, args) => {
     const id = args && args[0], q = (S.lqz || []).find(x => x.id === Number(id));
+    if (q) { const m = /^แบบทดสอบท้ายบท\s*บทที่\s*(\d+)/.exec(q.title), cs = m && S.chapState(S.learn || [], S.lqz || []), c = cs && cs.st[Number(m[1])]; if (c && c.needRead && c.rd) { v.innerHTML = `<a href="#/learn">← เรียนรู้ทั้งหมด</a><div class="card mt center"><h2>📖 อ่านเนื้อหาบทที่ ${m[1]} ก่อน</h2><p>ต้องอ่านเนื้อหาบทนี้แล้วกด “ฉันเรียนรู้เนื้อหานี้แล้ว” จึงจะทำแบบทดสอบท้ายบทได้</p><a class="btn" href="#/learn/${c.rd.id}">▶ ไปอ่านเนื้อหา</a></div>`; return; } }
     if (q && q.max_attempts === 1 && !q.attempts_used && !confirmedQuiz[id]) {
       if (!confirm('แบบทดสอบนี้ “ทำได้ครั้งเดียว” และนับเป็นคะแนน\nเมื่อกดตกลงแล้วจะเริ่มจับเวลาทันที (' + q.duration_min + ' นาที) แม้ปิดหน้าเว็บเวลาก็เดินต่อ\n\nพร้อมเริ่มทำใช่ไหม?')) { location.hash = '#/learn'; return; }
       confirmedQuiz[id] = true;
@@ -665,7 +670,25 @@ async function weekCard(v) {
   }
   A.lockhint = el => {
     const n = Number(el.dataset.n), cs = S.chapState(S.learn || [], S.lqz || []), c = cs.st[n]; if (!c) return;
+    if (el.dataset.read && c.rd) { modal(`<div class="center"><div style="font-size:3rem">📖</div><h2>อ่านเนื้อหาบทที่ ${n} ก่อนนะ</h2><p>ใบงานและแบบทดสอบท้ายบทจะเปิดเมื่อคุณ<b>อ่านเนื้อหา</b>บทที่ ${n} แล้วกด “ฉันเรียนรู้เนื้อหานี้แล้ว”</p><div class="row" style="justify-content:center;gap:.6rem"><a class="btn" href="#/learn/${c.rd.id}" onclick="closeModal()">▶ ไปอ่านเนื้อหา</a><button class="btn sec" type="button" data-act="close">ไว้ก่อน</button></div></div>`); return; }
     const t = nextTodo(cs, c.prevN);
     modal(`<div class="center"><div style="font-size:3rem">🔒</div><h2>ทำบทที่ ${c.prevN} ให้จบก่อนนะ</h2><p>บทที่ ${n} จะเปิดให้เรียนเมื่อคุณ<b>อ่านเนื้อหา</b>และ<b>ส่งแบบทดสอบท้ายบท</b>ของบทที่ ${c.prevN} เรียบร้อยแล้ว</p><div class="row" style="justify-content:center;gap:.6rem"><a class="btn" href="${t.href}" onclick="closeModal()">▶ ${esc(t.what)}</a><button class="btn sec" type="button" data-act="close">ไว้ก่อน</button></div></div>`);
+  };
+}
+
+/* v3.42 นักศึกษา: ใบงานบทที่ 2 ขึ้นไปต้องอ่านเนื้อหาบทก่อน (เซิร์ฟเวอร์ตรวจซ้ำอีกชั้น) */
+{
+  const _sa = SV.assignments;
+  SV.assignments = async (v, args) => {
+    try {
+      const [acts, qz, asg] = await Promise.all([GET('/api/activities'), GET('/api/quizzes').catch(() => []), GET('/api/assignments')]);
+      const cs = S.chapState(acts, qz);
+      const blocked = asg.filter(a => { const m = /^(?:ใบงาน|แบบฝึกหัด)บทที่\s*(\d+)(?!\d)/.exec(a.title || ''); const c = m && cs.st[Number(m[1])]; return c && c.needRead && c.rd; })
+        .map(a => ({ a, c: cs.st[Number((/บทที่\s*(\d+)/.exec(a.title) || [])[1])] }));
+      await _sa(v, args);
+      if (!blocked.length) return;
+      const note = `<div class="note" style="border-left:6px solid #ffc21a">📖 ต้องอ่านเนื้อหาก่อนส่งใบงาน: ${blocked.map(x => `<a href="#/learn/${x.c.rd.id}">${esc(x.a.title)}</a>`).join(' · ')}</div>`;
+      v.insertAdjacentHTML('afterbegin', note);
+    } catch (e) { return _sa(v, args); }
   };
 }
