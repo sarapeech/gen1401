@@ -765,12 +765,12 @@ if (typeof TV !== 'undefined' && TV.attendance) {
   const dth = d => { try { return new Date(d + 'T00:00:00').toLocaleDateString('th-TH', { dateStyle: 'medium' }); } catch (e) { return d; } };
   const range = r => r.date_from === r.date_to ? dth(r.date_from) : dth(r.date_from) + ' – ' + dth(r.date_to);
   const fileLinks = r => r.files.map((f, i) => `<a href="${FU(`/api/leaves/${r.id}/file/${i}`)}" target="_blank" rel="noopener">📎 ${esc(f.name)}</a>`).join('<br>');
-  if (!STUDENT_TABS.some(t => t[0] === 'leave')) { const i = STUDENT_TABS.findIndex(t => t[0] === 'checkin'); STUDENT_TABS.splice(i + 1, 0, ['leave', '📝 ขอลา']); }
+  if (!STUDENT_TABS.some(t => t[0] === 'leave')) { const i = STUDENT_TABS.findIndex(t => t[0] === 'checkin'); STUDENT_TABS.splice(i + 1, 0, ['leave', '📝 ใบลา']); }
   if (!TEACHER_TABS.some(t => t[0] === 'leaves')) { const i = TEACHER_TABS.findIndex(t => t[0] === 'attendance'); TEACHER_TABS.splice(i + 1, 0, ['leaves', '📝 ใบลา']); }
 
   SV.leave = async v => {
     const list = await GET('/api/leaves'), last = list[0] || {};
-    v.innerHTML = `<h2>📝 ขอลา</h2>
+    v.innerHTML = `<h2>📝 ใบลา</h2>
     <div class="card" style="border-left:6px solid #ffc21a"><h3>กติกาการลา</h3>
       <p><b>ขาดเรียน 3 คาบขึ้นไป หรือเข้าเรียนต่ำกว่า 60% จะได้ มส.</b> การลาต้องมี <b>ใบลาพร้อมหลักฐานประกอบ</b> และได้รับอนุมัติจากอาจารย์ผู้สอน</p>
       <ul><li>ลาป่วย: ต้องแนบสำเนาใบรับรองแพทย์</li><li>ลากิจในวันที่มีการสอบ: ต้องมีเหตุผลอันสมควรหรือจำเป็น</li><li>กรอกข้อมูลด้านล่าง แล้วกด <b>“พิมพ์ใบลา”</b> ในรายการใบลาของฉัน ระบบจะสร้างใบลาที่กรอกข้อมูลครบให้ ลงชื่อแล้วถ่ายรูป/สแกนมาแนบ</li></ul>
