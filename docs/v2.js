@@ -738,3 +738,103 @@ async function weekCard(v) {
     } catch (e) { return _sa(v, args); }
   };
 }
+
+// v3.47 ครู: ตารางสรุปการเข้าเรียนรายคน (มา/สาย/ลา/ขาด) ต่อท้ายหน้า “เช็คชื่อ” เรียงคนที่ขาดมากสุดก่อน
+if (typeof TV !== 'undefined' && TV.attendance) {
+  const _tatt = TV.attendance;
+  TV.attendance = async v => {
+    await _tatt(v);
+    if (!S.sel) return;
+    try {
+      const g = await GET('/api/grades?section=' + S.sel);
+      const rows = (g.rows || []).slice().sort((a, b) => b.att.absent - a.att.absent || (a.att.pct ?? 101) - (b.att.pct ?? 101) || String(a.code).localeCompare(String(b.code)));
+      const total = g.sessions || (rows[0] ? rows[0].att.total : 0), limit = g.grading.riskAttendance;
+      const lvl = r => r.att.absent >= 3 || (r.att.pct != null && r.att.pct < 60) ? ['bad', 'ควรติดตาม'] : (r.att.absent >= 1 || (r.att.pct != null && r.att.pct < limit)) ? ['warn', 'เฝ้าระวัง'] : ['ok', 'ปกติ'];
+      const body = rows.map(r => { const [c, t] = lvl(r); return `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td class="n">${r.att.present}</td><td class="n">${r.att.late}</td><td class="n">${r.att.leave}</td><td class="n"><b>${r.att.absent}</b></td><td class="n">${r.att.pct == null ? '–' : f1(r.att.pct) + '%'}</td><td><span class="chip ${c}">${t}</span></td></tr>`; }).join('');
+      v.insertAdjacentHTML('beforeend', `<div class="card mt"><h3>สรุปการเข้าเรียนรายคน (เปิดคาบแล้ว ${total} คาบ)</h3>
+      <p class="small mute">“ขาด” = ไม่มีบันทึกเช็คชื่อในคาบที่เปิดแล้ว · เรียงคนที่ขาดมากสุดไว้บนสุด · ควรติดตาม = ขาด ≥ 3 คาบ หรือเข้าเรียนต่ำกว่า 60% · เฝ้าระวัง = ขาด 1–2 คาบ หรือต่ำกว่าเกณฑ์เตือน ${limit}% — อาจารย์เป็นผู้ตัดสินใจเสมอ</p>
+      ${rows.length ? `<div class="tw"><table><tr><th>รหัส</th><th>ชื่อ</th><th class="n">มา</th><th class="n">สาย</th><th class="n">ลา</th><th class="n">ขาด</th><th class="n">เข้าเรียน</th><th>ระดับ</th></tr>${body}</table></div>` : '<div class="empty">ยังไม่มีนักศึกษาในกลุ่มนี้</div>'}</div>`);
+    } catch (e) { /* ไม่กระทบหน้าเช็คชื่อเดิม */ }
+  };
+}
+
+// v3.48 ระบบขอลา: นักศึกษากรอกข้อมูล เหตุผล แนบหลักฐาน → ครูอนุมัติ/ไม่อนุมัติ (อนุมัติแล้วคาบในช่วงวันลาถูกบันทึกเป็น “ลา”)
+{
+  const LT = { sick: 'ลาป่วย', personal: 'ลากิจ', other: 'อื่น ๆ' }, LK = { class: 'การเรียน', lab: 'การฝึกปฏิบัติการ', exam: 'การสอบ' };
+  const LS = { pending: ['รอพิจารณา', 'warn'], approved: ['อนุมัติแล้ว', 'ok'], rejected: ['ไม่อนุมัติ', 'bad'] };
+  const dth = d => { try { return new Date(d + 'T00:00:00').toLocaleDateString('th-TH', { dateStyle: 'medium' }); } catch (e) { return d; } };
+  const range = r => r.date_from === r.date_to ? dth(r.date_from) : dth(r.date_from) + ' – ' + dth(r.date_to);
+  const fileLinks = r => r.files.map((f, i) => `<a href="${FU(`/api/leaves/${r.id}/file/${i}`)}" target="_blank" rel="noopener">📎 ${esc(f.name)}</a>`).join('<br>');
+  if (!STUDENT_TABS.some(t => t[0] === 'leave')) { const i = STUDENT_TABS.findIndex(t => t[0] === 'checkin'); STUDENT_TABS.splice(i + 1, 0, ['leave', '📝 ขอลา']); }
+  if (!TEACHER_TABS.some(t => t[0] === 'leaves')) { const i = TEACHER_TABS.findIndex(t => t[0] === 'attendance'); TEACHER_TABS.splice(i + 1, 0, ['leaves', '📝 ใบลา']); }
+
+  SV.leave = async v => {
+    const list = await GET('/api/leaves'), last = list[0] || {};
+    v.innerHTML = `<h2>📝 ขอลา</h2>
+    <div class="card" style="border-left:6px solid #ffc21a"><h3>กติกาการลา</h3>
+      <p><b>ขาดเรียน 3 คาบขึ้นไป หรือเข้าเรียนต่ำกว่า 60% จะได้ มส.</b> การลาต้องมี <b>ใบลาพร้อมหลักฐานประกอบ</b> และได้รับอนุมัติจากอาจารย์ผู้สอน</p>
+      <ul><li>ลาป่วย: ต้องแนบสำเนาใบรับรองแพทย์</li><li>ลากิจในวันที่มีการสอบ: ต้องมีเหตุผลอันสมควรหรือจำเป็น</li><li>กรอกข้อมูลด้านล่าง แล้วกด <b>“พิมพ์ใบลา”</b> ในรายการใบลาของฉัน ระบบจะสร้างใบลาที่กรอกข้อมูลครบให้ ลงชื่อแล้วถ่ายรูป/สแกนมาแนบ</li></ul>
+      <p><a class="btn sec" href="leave-form.pdf" target="_blank" rel="noopener">⬇ แบบฟอร์มเปล่า (PDF)</a></p></div>
+    <div class="card"><h3>กรอกข้อมูลการลา</h3>
+    <form data-form="leave"><div class="grid g2">
+      <div><label>ชื่อ-สกุล</label><input value="${esc(S.me.name)}" disabled></div>
+      <div><label>รหัสนักศึกษา</label><input value="${esc(S.me.code || S.me.username || '')}" disabled></div>
+      <div><label>สาขาวิชา *</label><input name="major" required maxlength="100" value="${esc(last.major || '')}" placeholder="เช่น วิทยาการคอมพิวเตอร์"></div>
+      <div><label>คณะ *</label><input name="faculty" required maxlength="100" value="${esc(last.faculty || '')}" placeholder="เช่น วิทยาศาสตร์และเทคโนโลยี"></div>
+      <div><label>ชั้นปีที่ *</label><input name="year_level" required maxlength="2" inputmode="numeric" value="${esc(last.year_level || '')}" placeholder="เช่น 1"></div>
+      <div><label>ประเภทการลา *</label><select name="type"><option value="sick">ลาป่วย</option><option value="personal">ลากิจ</option><option value="other">อื่น ๆ</option></select></div>
+      <div><label>เบอร์โทรติดต่อ</label><input name="phone" inputmode="tel" placeholder="เช่น 0812345678"></div>
+      <div><label>ลาตั้งแต่วันที่ *</label><input name="date_from" type="date" required></div>
+      <div><label>ถึงวันที่ *</label><input name="date_to" type="date" required></div></div>
+      <label class="mt">ในวันดังกล่าวมี (เลือกได้หลายข้อ)</label>
+      <div class="row"><label><input type="checkbox" name="k" value="class"> การเรียน</label> <label><input type="checkbox" name="k" value="lab"> การฝึกปฏิบัติการ</label> <label><input type="checkbox" name="k" value="exam"> การสอบ</label></div>
+      <label class="mt">เหตุผลการลา * (อธิบายให้ชัดเจน)</label><textarea name="reason" rows="3" required placeholder="เช่น เป็นไข้หวัดใหญ่ แพทย์ให้พักรักษาตัว 3 วัน"></textarea>
+      <label class="mt">หลักฐานที่แนบ (ระบุชื่อเอกสาร เช่น ใบรับรองแพทย์)</label><input name="evidence_note" maxlength="300" placeholder="เช่น ใบรับรองแพทย์ โรงพยาบาล...">
+      <label class="mt">ไฟล์หลักฐาน * (ใบลาที่เซ็นแล้ว และใบรับรองแพทย์ถ้าลาป่วย · สูงสุด 3 ไฟล์ ไฟล์ละไม่เกิน 10MB · PDF/รูปภาพ)</label>
+      <input type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.doc,.docx">
+      <p class="small mute">ข้อมูลที่ยื่นเป็นความจริงทุกประการ หากพบว่าเป็นเท็จถือเป็นการทุจริต</p>
+      <button class="btn mt" type="submit">ส่งใบลา</button></form></div>
+    <div class="card"><h3>ใบลาของฉัน</h3>${list.length ? `<div class="tw"><table><tr><th>ส่งเมื่อ</th><th>ประเภท</th><th>วันที่ลา</th><th>เหตุผล</th><th>หลักฐาน</th><th>สถานะ</th><th></th></tr>${list.map(r => `<tr><td>${dt(r.created_at)}</td><td>${LT[r.type] || ''}</td><td>${range(r)}</td><td>${esc(r.reason)}</td><td class="small">${fileLinks(r)}</td><td><span class="chip ${LS[r.status][1]}">${LS[r.status][0]}</span>${r.comment ? `<div class="small mute">${esc(r.comment)}</div>` : ''}</td><td><button class="btn s sec" data-act="leaveprint" data-id="${r.id}">🖨 พิมพ์ใบลา</button></td></tr>`).join('')}</table></div>` : '<div class="empty">ยังไม่มีใบลา</div>'}</div>`;
+  };
+  const FC = '<span style="display:inline-block;width:1em;height:1em;border:1px solid #000;text-align:center;line-height:1em;font-size:.8em">', ck = on => FC + (on ? '✓' : '&nbsp;') + '</span>';
+  const ul = t => `<span style="border-bottom:1px dotted #000;padding:0 .4em">${esc(t || '') || '&emsp;&emsp;&emsp;&emsp;'}</span>`;
+  A.leaveprint = el => safe(async () => {
+    const r = (await GET('/api/leaves')).find(x => x.id == el.dataset.id); if (!r) throw new Error('ไม่พบใบลา');
+    const w = window.open('', '_blank'); if (!w) throw new Error('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาต pop-up แล้วลองอีกครั้ง');
+    const sub = r.date_from === r.date_to ? dth(r.date_from) : dth(r.date_from) + ' ถึง ' + dth(r.date_to);
+    const lines = n => '<div style="border-bottom:1px dotted #000;height:1.9em"></div>'.repeat(n);
+    w.document.write(`<!doctype html><html lang="th"><meta charset="utf-8"><title>ใบลา</title><style>@page{size:A4;margin:18mm}body{font:16pt/1.6 'TH Sarabun New','Sarabun',Tahoma,sans-serif;color:#000}h3{text-align:center;margin:0}p{margin:.2em 0}.r{text-align:right}.i{text-indent:2em}.s{margin-top:1.2em;text-align:right}small{font-size:13pt}</style><body>
+    <h3>แบบฟอร์มใบลา สำหรับนักศึกษา</h3><h3>มหาวิทยาลัยราชภัฏสงขลา</h3>
+    <p class="r">วันที่ ${ul(dth(new Date(r.created_at).toISOString().slice(0, 10)))}</p>
+    <p>เรียน อาจารย์ผู้สอนวิชา ${ul('GEN1401 เทคโนโลยีดิจิทัลเพื่อชีวิตวิถีใหม่')}</p>
+    <p class="i">ด้วยข้าพเจ้า ${ul(S.me.name)} รหัสนักศึกษา ${ul(S.me.code || S.me.username || '')} สาขาวิชา ${ul(r.major)} คณะ ${ul(r.faculty)} ชั้นปีที่ ${ul(r.year_level)} มีความประสงค์ขออนุญาต ${ck(r.type === 'sick')} ลาป่วย ${ck(r.type === 'personal')} ลากิจ ${ck(r.type === 'other')} อื่น ๆ เนื่องจาก ${ul(r.reason)}</p>
+    <p class="i">ข้าพเจ้าจึงขอลาตั้งแต่วันที่ ${ul(sub)} ซึ่งในวันดังกล่าวมี ${ck(r.kinds.includes('class'))} การเรียน ${ck(r.kinds.includes('lab'))} การฝึกปฏิบัติการ ${ck(r.kinds.includes('exam'))} การสอบ รายวิชา ${ul('GEN1401 เทคโนโลยีดิจิทัลเพื่อชีวิตวิถีใหม่')} และเมื่อครบกำหนดแล้วข้าพเจ้าจะมาเรียนตามปกติ</p>
+    <p class="i">ข้าพเจ้าขอรับรองว่า ข้อความดังกล่าวข้างต้นเป็นความจริงทุกประการและได้แนบหลักฐานเพื่อประกอบการพิจารณา ดังนี้ ${ul(r.evidence_note || (r.files || []).map(f => f.name).join(', '))}</p>
+    <p class="s">ด้วยความเคารพอย่างสูง</p><p class="s" style="margin-top:2em">(ลงชื่อ) ………………………………………… นักศึกษาผู้ยื่นคำร้อง<br>เบอร์โทร ${ul(r.phone)}</p>
+    <p style="margin-top:1em"><b>ความเห็นของอาจารย์ที่ปรึกษา</b></p>${lines(2)}<p class="s">(ลงชื่อ) …………………………………………<br>( …………………………………………  )</p>
+    <p><b>ความเห็นของอาจารย์ผู้รับผิดชอบรายวิชา</b> ${ul('ผศ.สารภี จุลแก้ว')}</p>${lines(2)}<p class="s">(ลงชื่อ) …………………………………………<br>( …………………………………………  )</p>
+    <p><small>***หมายเหตุ หากเป็นการลาป่วย ต้องแนบสำเนาใบรับรองแพทย์<br>หากเป็นการลากิจในวันที่มีการสอบ ต้องมีเหตุผลอันสมควรหรือจำเป็น</small></p>
+    <script>onload=()=>setTimeout(()=>print(),400)<\/script></body></html>`);
+    w.document.close();
+  });
+  F.leave = async f => safe(async () => {
+    const files = [...(f.files.files || [])];
+    if (!files.length) throw new Error('กรุณาแนบหลักฐานอย่างน้อย 1 ไฟล์');
+    if (files.length > 3) throw new Error('แนบได้สูงสุด 3 ไฟล์');
+    if (files.some(x => x.size > 10 * 1024 * 1024)) throw new Error('มีไฟล์ใหญ่เกิน 10MB');
+    toast('กำลังอัปโหลดหลักฐาน…');
+    const up = []; for (const x of files) up.push(await uploadFile('/api/leaves/upload-url', x));
+    await POST('/api/leaves', { major: f.major.value, faculty: f.faculty.value, year_level: f.year_level.value, evidence_note: f.evidence_note.value, type: f.type.value, date_from: f.date_from.value, date_to: f.date_to.value, phone: f.phone.value, reason: f.reason.value, kinds: [...f.querySelectorAll('input[name=k]:checked')].map(x => x.value), files: up });
+    toast('ส่งใบลาแล้ว รออาจารย์พิจารณา'); render();
+  });
+
+  TV.leaves = async v => {
+    if (!S.sel) { v.innerHTML = noSection(); return; }
+    const list = await GET('/api/leaves?section=' + S.sel), wait = list.filter(r => r.status === 'pending').length;
+    v.innerHTML = `<div class="row sp"><h2>📝 ใบลา</h2>${secSelect()}</div>
+    <p class="small mute">รอพิจารณา ${wait} ใบ · อนุมัติแล้ว คาบที่เปิดเช็คชื่อในช่วงวันลาจะถูกบันทึกเป็น “ลา” (ไม่ทับคาบที่นักศึกษาเช็คชื่อมา/สายแล้ว) · ถ้า <b>ไม่อนุมัติ</b> จะนับเป็น <b>ขาดเรียน</b> · คาบที่เปิดหลังอนุมัติให้กดอนุมัติซ้ำหรือบันทึกลาเองในหน้าห้องเช็คชื่อ</p>
+    <div class="card flat">${list.length ? `<div class="tw"><table><tr><th>ส่งเมื่อ</th><th>รหัส</th><th>ชื่อ</th><th>ประเภท</th><th>วันที่ลา</th><th>วันนั้นมี</th><th>เหตุผล</th><th>หลักฐาน</th><th>สถานะ</th><th></th></tr>${list.map(r => `<tr><td>${dt(r.created_at)}</td><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${LT[r.type] || ''}</td><td>${range(r)}</td><td class="small">${r.kinds.map(k => LK[k]).join(', ') || '–'}</td><td>${esc(r.reason)}${r.phone ? `<div class="small mute">โทร ${esc(r.phone)}</div>` : ''}</td><td class="small">${fileLinks(r)}</td><td><span class="chip ${LS[r.status][1]}">${LS[r.status][0]}</span>${r.comment ? `<div class="small mute">${esc(r.comment)}</div>` : ''}</td><td class="nowrap">${r.status !== 'approved' ? `<button class="btn s" data-act="leaveok" data-id="${r.id}">อนุมัติ</button> ` : ''}${r.status !== 'rejected' ? `<button class="btn s sec" data-act="leaveno" data-id="${r.id}">ไม่อนุมัติ</button>` : ''}</td></tr>`).join('')}</table></div>` : '<div class="empty">ยังไม่มีใบลาในกลุ่มนี้</div>'}</div>`;
+  };
+  A.leaveok = el => safe(async () => { const r = await PUT('/api/leaves/' + el.dataset.id, { status: 'approved' }); toast(`อนุมัติแล้ว (บันทึกลา ${r.marked} คาบ)`); render(); });
+  A.leaveno = el => safe(async () => { const c = prompt('เหตุผลที่ไม่อนุมัติ (นักศึกษาจะเห็นข้อความนี้)'); if (c === null) return; const r = await PUT('/api/leaves/' + el.dataset.id, { status: 'rejected', comment: c }); toast('ไม่อนุมัติ — นับเป็นขาดเรียน' + (r.unmarked ? ` (ปรับ ${r.unmarked} คาบจาก “ลา” เป็น “ขาด”)` : '')); render(); });
+}
