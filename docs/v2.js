@@ -698,7 +698,9 @@ async function weekCard(v) {
       const [acts, qz, asg] = await Promise.all([GET('/api/activities'), GET('/api/quizzes').catch(() => []), GET('/api/assignments')]);
       const cs = S.chapState(acts, qz);
       const blocked = asg.filter(a => { const m = /^(?:ใบงาน|แบบฝึกหัด)บทที่\s*(\d+)(?!\d)/.exec(a.title || ''); const c = m && cs.st[Number(m[1])]; return c && c.needRead && c.rd; })
-        .map(a => ({ a, c: cs.st[Number((/บทที่\s*(\d+)/.exec(a.title) || [])[1])] }));
+        .map(a => { const n = Number((/บทที่\s*(\d+)/.exec(a.title) || [])[1]); return { a, n, c: cs.st[n] }; });
+      const hit = args && args[0] ? blocked.find(x => x.a.id === Number(args[0])) : null;
+      if (hit) { v.innerHTML = `<a href="#/assignments">← งานทั้งหมด</a><div class="card mt center"><h2>📖 อ่านเนื้อหาบทที่ ${hit.n} ก่อน</h2><p>ต้องอ่านเนื้อหาบทที่ ${hit.n} อย่างน้อย 5 นาที แล้วกด “ฉันเรียนรู้เนื้อหานี้แล้ว” จึงจะดูใบงานและส่งงานได้</p><a class="btn" href="#/learn/${hit.c.rd.id}">▶ ไปอ่านเนื้อหาบทที่ ${hit.n}</a></div>`; return; }
       await _sa(v, args);
       if (!blocked.length) return;
       const note = `<div class="note" style="border-left:6px solid #ffc21a">📖 ต้องอ่านเนื้อหาก่อนส่งใบงาน: ${blocked.map(x => `<a href="#/learn/${x.c.rd.id}">${esc(x.a.title)}</a>`).join(' · ')}</div>`;
