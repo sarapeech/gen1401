@@ -591,7 +591,7 @@ async function weekCard(v) {
         const gameKind = a.type === 'match' ? 'เกมจับคู่' : a.type === 'sort' ? 'เกมจัดหมวดหมู่' : a.type === 'speed' ? 'ควิซจริง/เท็จ' : null;
         const body = `${icoHtml(ICON[stage(a)], dn)}<span class="grow"><b>${stage(a) === 6 ? esc(a.title.replace(/^[🛠️✍️\s]+/u, '').replace(/^บทที่\s*\d+\s*(\(ต่อ\))?\s*/, '')) : gameKind ? gameKind : stepLabel(a)}</b><span class="small mute">${tag}${SUB[stage(a)]}${a.progress && a.progress.best != null ? ' · ได้ ' + a.progress.best + '%' : ''}</span></span><span class="chev">›</span>`;
         const cls = `t-${stage(a) === 1 ? 'reading' : stage(a) === 5 ? 'game' : 'doc'} ${dn ? 'ok' : ''}`;
-        if (c.needRead && !c.locked && stage(a) === 6) return `<a class="mstep ${cls} islocked" href="#" data-act="lockhint" data-n="${n}" data-read="1">${body}</a>`;
+        if (c.needRead && !c.locked && (stage(a) === 6 || stage(a) === 5)) return `<a class="mstep ${cls} islocked" href="#" data-act="lockhint" data-n="${n}" data-read="1">${body}</a>`;
         return c.locked && ![2, 3, 4].includes(stage(a)) ? `<a class="mstep ${cls} islocked" href="#" data-act="lockhint" data-n="${n}">${body}</a>` : `<a class="mstep ${cls}" href="#/learn/${a.id}">${body}</a>`;
       };
       let steps = c.items.map(stepHtml).join('');
@@ -615,12 +615,42 @@ async function weekCard(v) {
 
   // หน้าบทเรียนรายขั้น: ตรวจล็อก + ปุ่มก่อนหน้า/ถัดไป/หน้าแรก
   const _li = learnItem;
+
+  // v3.45 เช็คความเข้าใจก่อนกด “เรียนรู้แล้ว”: สุ่ม 5 ข้อจากคลังคำถามของบทนั้น ต้องถูกอย่างน้อย 4 ข้อ (เซิร์ฟเวอร์ตรวจเอง)
+  function readCheckGate(btn, a) {
+    if (btn._chk) return; btn._chk = true;
+    let panel = document.getElementById('rchk');
+    if (!panel) { panel = document.createElement('div'); panel.id = 'rchk'; btn.insertAdjacentElement('afterend', panel); }
+    const say = (h, cls) => { panel.innerHTML = `<div class="card mt" style="border-left:6px solid ${cls || '#ffc21a'}">${h}</div>`; };
+    btn.addEventListener('click', async e => {
+      if (btn._pass) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      btn.disabled = true;
+      let r; try { r = await GET(`/api/activities/${a.id}/check`); } catch (er) { btn.disabled = false; say('<p>โหลดคำถามไม่สำเร็จ ลองกดอีกครั้งนะ</p>'); return; }
+      btn.disabled = false;
+      if (!r.required) { btn._pass = true; panel.innerHTML = ''; btn.click(); return; }
+      if (r.wait > 0) { say(`<p>ยังอ่านไม่ครบเวลาขั้นต่ำ รออีกประมาณ ${Math.ceil(r.wait / 60)} นาที</p>`); return; }
+      if (r.cool > 0) { say(`<p>ตอบยังไม่ผ่านในรอบก่อน กรุณากลับไปอ่านทบทวน แล้วลองใหม่ได้ในอีก ${r.cool} วินาที</p>`); return; }
+      const qs = r.questions || [];
+      say(`<h3>📝 เช็คความเข้าใจ ${qs.length} ข้อ</h3><p class="small mute">ต้องตอบถูกอย่างน้อย ${r.need} ข้อ จึงจะกด “เรียนรู้แล้ว” ได้ (ตอบจากเนื้อหาที่เพิ่งอ่าน)</p>` +
+        qs.map((x, j) => `<div class="mt"><b>${j + 1}. ${esc(x.q)}</b>${x.c.map((t, k) => `<label style="display:block;margin:.3rem 0"><input type="radio" name="rc${j}" value="${k}"> ${esc(t)}</label>`).join('')}</div>`).join('') +
+        `<button class="btn mt" id="rcsend">ส่งคำตอบ</button><div id="rcmsg" class="small mt"></div>`);
+      document.getElementById('rcsend').onclick = async () => {
+        const ans = qs.map((x, j) => { const el = panel.querySelector(`input[name="rc${j}"]:checked`); return el ? Number(el.value) : null; });
+        const m = document.getElementById('rcmsg');
+        if (ans.some(x => x === null)) { m.textContent = 'กรุณาตอบให้ครบทุกข้อก่อนส่ง'; return; }
+        let g; try { g = await POST(`/api/activities/${a.id}/check`, { answers: ans }); } catch (er) { m.textContent = 'ส่งไม่สำเร็จ: ' + (er.message || er); return; }
+        if (g.ok) { say(`<p>✅ ผ่านแล้ว ถูก ${g.correct} จาก ${g.total} ข้อ กำลังบันทึกว่าเรียนรู้แล้ว…</p>`, '#2e9e5b'); btn._pass = true; btn.click(); }
+        else say(`<p>ถูก ${g.correct} จาก ${g.total} ข้อ ต้องถูกอย่างน้อย ${g.need} ข้อ</p><p>กลับไปอ่านเนื้อหาทบทวน แล้วกดปุ่ม “ฉันเรียนรู้เนื้อหานี้แล้ว” ใหม่ได้ในอีก ${g.cool} วินาที จะได้ชุดคำถามชุดใหม่</p>`, '#d9534f');
+      };
+    }, true);
+  }
   async function learnItem2(v, a, cs) {
     if (!a) return _li(v, a);
     cs = cs || (await loadAll()).cs;
     const n = chapOf(a), c = n ? cs.st[n] : null;
     if (c && c.locked && ![2, 3, 4].includes(stage(a))) { v.innerHTML = `<a href="#/learn">← เรียนรู้ทั้งหมด</a><div class="card mt center"><h2>🔒 บทที่ ${n} ยังไม่เปิด</h2><p>ต้องทำบทที่ ${c.prevN} ให้จบก่อน (อ่านเนื้อหาและส่งแบบทดสอบท้ายบท) บทนี้จึงจะเปิดให้เรียน</p><a class="btn" href="#/learn">กลับไปที่เส้นทางการเรียนรู้</a></div>`; return; }
-    if (c && c.needRead && stage(a) === 6) { v.innerHTML = `<a href="#/learn">← เรียนรู้ทั้งหมด</a><div class="card mt center"><h2>📖 อ่านเนื้อหาบทที่ ${n} ก่อน</h2><p>ต้องอ่านเนื้อหาบทที่ ${n} แล้วกด “ฉันเรียนรู้เนื้อหานี้แล้ว” จึงจะทำงานประจำบทและส่งใบงานได้</p><a class="btn" href="#/learn/${c.rd.id}">▶ ไปอ่านเนื้อหาบทที่ ${n}</a></div>`; return; }
+    if (c && c.needRead && (stage(a) === 6 || stage(a) === 5)) { v.innerHTML = `<a href="#/learn">← เรียนรู้ทั้งหมด</a><div class="card mt center"><h2>📖 อ่านเนื้อหาบทที่ ${n} ก่อน</h2><p>ต้องอ่านเนื้อหาบทที่ ${n} แล้วกด “ฉันเรียนรู้เนื้อหานี้แล้ว” จึงจะเล่นบัตรคำ/เกม ทำงานประจำบท ส่งใบงาน และทำแบบทดสอบได้</p><a class="btn" href="#/learn/${c.rd.id}">▶ ไปอ่านเนื้อหาบทที่ ${n}</a></div>`; return; }
     await _li(v, a);
     if (c && stage(a) === 1 && n >= READ_FIRST && !isDone(a)) {   // ต้องอ่านอย่างน้อย 5 นาทีก่อนกดปุ่ม (เซิร์ฟเวอร์ตรวจซ้ำ)
       const btn = v.querySelector('[data-act="lmark"]');
@@ -630,7 +660,7 @@ async function weekCard(v) {
         const fmt = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
         const tick = () => {
           if (!document.body.contains(btn)) return;
-          if (left <= 0) { btn.disabled = false; btn.textContent = '✓ ฉันเรียนรู้เนื้อหานี้แล้ว'; return; }
+          if (left <= 0) { btn.disabled = false; btn.textContent = '✓ ฉันเรียนรู้เนื้อหานี้แล้ว'; readCheckGate(btn, a); return; }
           btn.textContent = `📖 อ่านเนื้อหาให้ละเอียด… ปุ่มจะกดได้ในอีก ${fmt(left)} นาที`; left--; setTimeout(tick, 1000);
         };
         tick();
