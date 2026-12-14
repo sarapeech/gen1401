@@ -197,15 +197,67 @@ window.drawAiSettings = async box => {
   box.innerHTML = `<div class="card"><h3>✨ ผู้ช่วย AI</h3><p class="small mute">key เก็บบนเซิร์ฟเวอร์เท่านั้น ไม่ส่งกลับมาที่เบราว์เซอร์ และนักศึกษาเรียกใช้ AI ไม่ได้ · แนะนำให้ตั้งเป็นตัวแปรสภาพแวดล้อม GEMINI_API_KEY / ANTHROPIC_API_KEY ตอนรันเซิร์ฟเวอร์ (ดู README)</p>
   <form data-form="aiconf"><label>ผู้ให้บริการที่ใช้</label><select name="provider"><option value="gemini" ${c.provider === 'gemini' ? 'selected' : ''}>Gemini (Google)</option><option value="anthropic" ${c.provider === 'anthropic' ? 'selected' : ''}>Claude (Anthropic)</option></select>
   <div class="grid g2">${keyRow('gemini', 'Gemini', 'สร้างได้ที่ aistudio.google.com/apikey')}${keyRow('anthropic', 'Claude', 'สร้างได้ที่ console.anthropic.com')}
-  <div><label>ชื่อรุ่น Gemini</label><input name="m_gemini" value="${esc(c.models.gemini)}"></div><div><label>ชื่อรุ่น Claude</label><input name="m_anthropic" value="${esc(c.models.anthropic)}"></div></div>
+  <div><label>ชื่อรุ่น Gemini</label><input name="m_gemini" value="${esc(c.models.gemini)}"></div><div><label>ชื่อรุ่น Claude</label><input name="m_anthropic" value="${esc(c.models.anthropic)}"></div>
+  <div><label>ชื่อรุ่นของเมนู Tutor (ใช้ Gemini)</label><input name="m_tutor" value="${esc(c.tutorModel || 'gemini-flash-latest')}"></div></div>
   <div class="small mute">ถ้าผู้ให้บริการเปลี่ยนชื่อรุ่น ให้แก้ช่องชื่อรุ่นให้ตรงกับที่เปิดให้ใช้</div>
   <div class="row mt"><button class="btn" type="submit">บันทึก</button><button class="btn sec" type="button" data-act="aitest">ทดสอบการเชื่อมต่อ</button><span id="aitr" class="small"></span></div></form></div>`;
 };
 F.aiconf = f => safe(async () => {
-  await PUT('/api/ai/settings', { provider: f.provider.value, models: { gemini: f.m_gemini.value, anthropic: f.m_anthropic.value }, keys: { gemini: f.k_gemini.value, anthropic: f.k_anthropic.value } });
+  await PUT('/api/ai/settings', { provider: f.provider.value, tutorModel: f.m_tutor.value, models: { gemini: f.m_gemini.value, anthropic: f.m_anthropic.value }, keys: { gemini: f.k_gemini.value, anthropic: f.k_anthropic.value } });
   toast('บันทึกการตั้งค่า AI แล้ว'); window.drawAiSettings($('#aiset'));
 });
 A.aitest = el => safe(async () => { el.disabled = true; $('#aitr').textContent = 'กำลังทดสอบ…'; try { await POST('/api/ai/test'); $('#aitr').innerHTML = '<span class="chip ok">เชื่อมต่อสำเร็จ</span>'; } catch (e) { $('#aitr').innerHTML = `<span class="chip bad">${esc(e.message)}</span>`; } finally { el.disabled = false; } });
+
+
+
+/* =================== v3.49 นักศึกษาดูประวัติเข้าเรียนรายสัปดาห์ (มา/สาย/ลา/ขาด และสัปดาห์ที่ไม่ได้เปิดเช็คชื่อ) =================== */
+{
+  const orig = SV.checkin;
+  SV.checkin = async (v, a) => {
+    await orig(v, a);
+    const list = await GET('/api/class-sessions').catch(() => null); const old = v.querySelector('.card.flat'); if (!list || !old) return;
+    const cnt = { present: 0, late: 0, leave: 0, absent: 0 }; list.forEach(s => cnt[s.status] = (cnt[s.status] || 0) + 1);
+    const total = list.length, att = cnt.present + cnt.late, pct = total ? Math.round(att * 1000 / total) / 10 : 0;
+    const maxW = list.reduce((m, s) => Math.max(m, s.week || 0), 0), by = {};
+    list.forEach(s => (by[s.week] = by[s.week] || []).push(s));
+    const rows = [];
+    for (let w = 1; w <= maxW; w++) {
+      if (by[w]) by[w].slice().sort((x, y) => x.started_at - y.started_at).forEach(s => rows.push(`<tr${s.status === 'absent' ? ' style="background:var(--bad-l,#fdecea)"' : ''}><td>สัปดาห์ ${w}${s.title ? ' · ' + esc(s.title) : ''}</td><td>${dt(s.started_at)}</td><td><span class="chip ${ST[s.status][1]}">${ST[s.status][0]}</span></td></tr>`));
+      else rows.push(`<tr><td>สัปดาห์ ${w}</td><td class="mute">–</td><td><span class="chip">ไม่มีการเช็คชื่อ</span> <span class="small mute">(วันหยุดราชการ หรืออาจารย์ไปราชการ — ไม่นับเป็นขาด)</span></td></tr>`);
+    }
+    const absW = list.filter(s => s.status === 'absent').sort((x, y) => x.started_at - y.started_at);
+    const warn = cnt.absent >= 3 || (total >= 4 && pct < 60);
+    old.outerHTML = `<div class="card"><h3>สรุปการเข้าเรียนของฉัน</h3>
+      <div class="row" style="gap:.5rem;flex-wrap:wrap"><span class="chip ok">มา ${cnt.present}</span><span class="chip warn">สาย ${cnt.late}</span><span class="chip blue">ลา ${cnt.leave}</span><span class="chip bad">ขาด ${cnt.absent}</span><span class="chip">เปิดเช็คชื่อแล้ว ${total} คาบ</span><span class="chip ${pct >= 60 ? 'ok' : 'bad'}">เข้าเรียน ${pct}%</span></div>
+      ${absW.length ? `<p class="mt"><b>ที่ขาด:</b> ${absW.map(s => `สัปดาห์ ${s.week} (${dt(s.started_at)})`).join(' · ')}</p>` : '<p class="mt">ยังไม่มีคาบที่ขาด 🎉</p>'}
+      ${warn ? '<div class="err mt">⚠ ขาดเรียน 3 คาบขึ้นไป หรือเข้าเรียนต่ำกว่า 60% เสี่ยงได้ มส. — หากลาจริงให้ยื่น <a href="#/leave">ใบลา</a> พร้อมหลักฐาน</div>' : ''}</div>
+    <div class="card flat"><h3 style="padding:1rem 1rem 0">ประวัติรายสัปดาห์</h3><div class="tw"><table><tr><th>สัปดาห์</th><th>วันที่</th><th>สถานะ</th></tr>${rows.join('') || '<tr><td colspan="3" class="empty">ยังไม่มีคาบเรียน</td></tr>'}</table></div></div>`;
+  };
+}
+
+/* =================== Tutor: ถามตอบทุกเรื่อง =================== */
+{
+  if (!STUDENT_TABS.some(t => t[0] === 'tutor')) { const i = STUDENT_TABS.findIndex(t => t[0] === 'learn'); STUDENT_TABS.splice(i + 1, 0, ['tutor', '🎓 Tutor']); }
+  if (!TEACHER_TABS.some(t => t[0] === 'tutor')) { const i = TEACHER_TABS.findIndex(t => t[0] === 'ai'); TEACHER_TABS.splice(i + 1, 0, ['tutor', '🎓 Tutor']); }
+  S.tutorChat = S.tutorChat || [];
+  const tutorView = async v => {
+    const st = await GET('/api/tutor/status').catch(() => ({ ready: false }));
+    v.innerHTML = `<div class="row sp"><h2>🎓 Tutor</h2><button class="btn sm sec" data-act="tutorclear">เริ่มคุยใหม่</button></div>
+    <div class="card"><p class="small mute">ถามได้ทุกเรื่อง ทั้งเนื้อหาในรายวิชาและความรู้ทั่วไป · Tutor จะอธิบายเป็นขั้นตอนและช่วยให้เข้าใจ ไม่ทำการบ้านแทน · คำตอบจาก AI อาจคลาดเคลื่อน ควรตรวจสอบกับแหล่งที่เชื่อถือได้ · อย่าพิมพ์รหัสผ่านหรือข้อมูลส่วนตัว</p>
+    ${st.ready ? '' : '<div class="chip warn">Tutor ยังไม่พร้อมใช้งาน — อาจารย์ต้องตั้ง Gemini API key ที่ ตั้งค่า &gt; ผู้ช่วย AI</div>'}
+    <div id="tu-chat" class="tuchat">${S.tutorChat.length ? S.tutorChat.map(m => `<div class="msg ${m.role}">${m.role === 'user' ? nl2br(m.text) : md(m.text)}</div>`).join('') : '<div class="msg assistant">สวัสดีค่ะ ฉันคือ Tutor อยากรู้เรื่องอะไร ถามได้เลย เช่น “อธิบายภัยฟิชชิ่งให้เข้าใจง่าย ๆ” หรือ “พ.ร.บ.คอมพิวเตอร์ ห้ามอะไรบ้าง”</div>'}</div>
+    <form data-form="tutor" class="row mt"><textarea name="t" style="min-height:60px;flex:1" placeholder="พิมพ์คำถามที่นี่…" maxlength="3000" ${st.ready ? '' : 'disabled'}></textarea><button class="btn" type="submit" ${st.ready ? '' : 'disabled'}>ส่ง</button></form></div>`;
+    const b = $('#tu-chat'); if (b) b.scrollTop = b.scrollHeight;
+  };
+  SV.tutor = tutorView; TV.tutor = tutorView;
+  F.tutor = f => safe(async () => {
+    const t = f.t.value.trim(); if (!t) return; S.tutorChat.push({ role: 'user', text: t }); f.t.value = '';
+    const box = $('#tu-chat'); box.insertAdjacentHTML('beforeend', `<div class="msg user">${nl2br(t)}</div><div class="msg assistant mute" id="tu-wait">กำลังคิด…</div>`); box.scrollTop = box.scrollHeight;
+    try { const r = await POST('/api/tutor/chat', { messages: S.tutorChat.slice(-12) }); S.tutorChat.push({ role: 'assistant', text: r.text }); $('#tu-wait').outerHTML = `<div class="msg assistant">${md(r.text)}</div>`; box.scrollTop = box.scrollHeight; }
+    catch (e) { S.tutorChat.pop(); const w = $('#tu-wait'); if (w) w.remove(); throw e; }
+  });
+  A.tutorclear = () => { S.tutorChat = []; render(); };
+}
 
 /* =================== STUDENT: เรียนรู้ =================== */
 
@@ -532,6 +584,7 @@ async function weekCard(v) {
   const isWork = a => a.type === 'reading' && /เวิร์กชอป|แบบฝึกหัดในชั้นเรียน/.test(a.title);
   // ลำดับขั้นในบท: เนื้อหา → เอกสาร → สไลด์ → วิดีโอ → บัตรคำ/เกม → งาน → (แบบทดสอบ)
   const stage = a => isWork(a) ? 6 : a.type === 'reading' ? 1 : /สไลด์/.test(a.title) && ['document', 'link'].includes(a.type) ? 3 : ['document', 'link'].includes(a.type) ? 2 : a.type === 'video' ? 4 : 5;
+  const READ_FIRST = 2;
   const REQ = a => stage(a) === 1 || stage(a) === 6; // ต้องทำ: เนื้อหา, งาน (+ แบบทดสอบ)
   const quizOf = (qz, n) => (qz || []).find(q => new RegExp('^แบบทดสอบท้ายบท\\s*บทที่\\s*' + n + '(?!\\d)').test(q.title));
 
@@ -549,7 +602,8 @@ async function weekCard(v) {
       const complete = q ? quizDone : (rd ? isDone(rd) : items.length > 0 && items.every(isDone));
       const touched = items.some(isDone) || quizDone;       // เคยเรียนแล้ว → ไม่ล็อกย้อนหลัง
       const prev = i ? st[nums[i - 1]] : null;
-      st[n] = { n, items, q, rd, quizDone, complete, locked: !!prev && !prev.complete && !touched, prevN: i ? nums[i - 1] : null };
+      const needRead = n >= READ_FIRST && !!rd && !isDone(rd);   // บทที่ 2 ขึ้นไป: ต้องอ่านเนื้อหาก่อนทำใบงาน/แบบทดสอบ
+      st[n] = { n, items, q, rd, quizDone, complete, needRead, locked: !!prev && !prev.complete && !touched, prevN: i ? nums[i - 1] : null };
     });
     return { chs, nums, st };
   }
@@ -589,6 +643,7 @@ async function weekCard(v) {
         const gameKind = a.type === 'match' ? 'เกมจับคู่' : a.type === 'sort' ? 'เกมจัดหมวดหมู่' : a.type === 'speed' ? 'ควิซจริง/เท็จ' : null;
         const body = `${icoHtml(ICON[stage(a)], dn)}<span class="grow"><b>${stage(a) === 6 ? esc(a.title.replace(/^[🛠️✍️\s]+/u, '').replace(/^บทที่\s*\d+\s*(\(ต่อ\))?\s*/, '')) : gameKind ? gameKind : stepLabel(a)}</b><span class="small mute">${tag}${SUB[stage(a)]}${a.progress && a.progress.best != null ? ' · ได้ ' + a.progress.best + '%' : ''}</span></span><span class="chev">›</span>`;
         const cls = `t-${stage(a) === 1 ? 'reading' : stage(a) === 5 ? 'game' : 'doc'} ${dn ? 'ok' : ''}`;
+        if (c.needRead && !c.locked && (stage(a) === 6 || stage(a) === 5)) return `<a class="mstep ${cls} islocked" href="#" data-act="lockhint" data-n="${n}" data-read="1">${body}</a>`;
         return c.locked && ![2, 3, 4].includes(stage(a)) ? `<a class="mstep ${cls} islocked" href="#" data-act="lockhint" data-n="${n}">${body}</a>` : `<a class="mstep ${cls}" href="#/learn/${a.id}">${body}</a>`;
       };
       let steps = c.items.map(stepHtml).join('');
@@ -596,7 +651,7 @@ async function weekCard(v) {
         const q = c.q, once = q.max_attempts === 1, can = q.attempts_used < q.max_attempts;
         const info = q.attempts_used ? (q.best != null ? `ส่งแล้ว · ได้ ${q.best}/${q.max}` : 'ส่งแล้ว') : (once ? 'ทำได้ครั้งเดียว · นับคะแนน' : q.category === 'practice' ? 'แบบฝึกหัด ไม่นับคะแนน' : 'ทำแล้วนับคะแนน');
         const body = `${icoHtml('quiz', !!q.attempts_used)}<span class="grow"><b>แบบทดสอบท้ายบท</b><span class="small mute"><em class="stag req">ต้องทำ</em>${info}</span></span><span class="chev">›</span>`;
-        steps += c.locked ? `<a class="mstep t-quiz islocked" href="#" data-act="lockhint" data-n="${n}">${body}</a>` : `<a class="mstep t-quiz ${q.attempts_used ? 'ok' : ''}" href="#/${can || !q.attempts_used ? 'quiz/' + q.id : 'quizzes'}">${body}</a>`;
+        steps += c.needRead && !c.locked ? `<a class="mstep t-quiz islocked" href="#" data-act="lockhint" data-n="${n}" data-read="1">${body}</a>` : c.locked ? `<a class="mstep t-quiz islocked" href="#" data-act="lockhint" data-n="${n}">${body}</a>` : `<a class="mstep t-quiz ${q.attempts_used ? 'ok' : ''}" href="#/${can || !q.attempts_used ? 'quiz/' + q.id : 'quizzes'}">${body}</a>`;
       }
       const total = c.items.filter(a => stage(a) !== 2 && stage(a) !== 3).length + (c.q ? 1 : 0);
       const dn = c.items.filter(a => stage(a) !== 2 && stage(a) !== 3 && isDone(a)).length + (c.q && c.q.attempts_used ? 1 : 0);
@@ -612,12 +667,57 @@ async function weekCard(v) {
 
   // หน้าบทเรียนรายขั้น: ตรวจล็อก + ปุ่มก่อนหน้า/ถัดไป/หน้าแรก
   const _li = learnItem;
+
+  // v3.45 เช็คความเข้าใจก่อนกด “เรียนรู้แล้ว”: สุ่ม 5 ข้อจากคลังคำถามของบทนั้น ต้องถูกอย่างน้อย 4 ข้อ (เซิร์ฟเวอร์ตรวจเอง)
+  function readCheckGate(btn, a) {
+    if (btn._chk) return; btn._chk = true;
+    let panel = document.getElementById('rchk');
+    if (!panel) { panel = document.createElement('div'); panel.id = 'rchk'; btn.insertAdjacentElement('afterend', panel); }
+    const say = (h, cls) => { panel.innerHTML = `<div class="card mt" style="border-left:6px solid ${cls || '#ffc21a'}">${h}</div>`; };
+    btn.addEventListener('click', async e => {
+      if (btn._pass) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      btn.disabled = true;
+      let r; try { r = await GET(`/api/activities/${a.id}/check`); } catch (er) { btn.disabled = false; say('<p>โหลดคำถามไม่สำเร็จ ลองกดอีกครั้งนะ</p>'); return; }
+      btn.disabled = false;
+      if (!r.required) { btn._pass = true; panel.innerHTML = ''; btn.click(); return; }
+      if (r.wait > 0) { say(`<p>ยังอ่านไม่ครบเวลาขั้นต่ำ รออีกประมาณ ${Math.ceil(r.wait / 60)} นาที</p>`); return; }
+      if (r.cool > 0) { say(`<p>ตอบยังไม่ผ่านในรอบก่อน กรุณากลับไปอ่านทบทวน แล้วลองใหม่ได้ในอีก ${r.cool} วินาที</p>`); return; }
+      const qs = r.questions || [];
+      say(`<h3>📝 เช็คความเข้าใจ ${qs.length} ข้อ</h3><p class="small mute">ต้องตอบถูกอย่างน้อย ${r.need} ข้อ จึงจะกด “เรียนรู้แล้ว” ได้ (ตอบจากเนื้อหาที่เพิ่งอ่าน)</p>` +
+        qs.map((x, j) => `<div class="mt"><b>${j + 1}. ${esc(x.q)}</b>${x.c.map((t, k) => `<label style="display:block;margin:.3rem 0"><input type="radio" name="rc${j}" value="${k}"> ${esc(t)}</label>`).join('')}</div>`).join('') +
+        `<button class="btn mt" id="rcsend">ส่งคำตอบ</button><div id="rcmsg" class="small mt"></div>`);
+      document.getElementById('rcsend').onclick = async () => {
+        const ans = qs.map((x, j) => { const el = panel.querySelector(`input[name="rc${j}"]:checked`); return el ? Number(el.value) : null; });
+        const m = document.getElementById('rcmsg');
+        if (ans.some(x => x === null)) { m.textContent = 'กรุณาตอบให้ครบทุกข้อก่อนส่ง'; return; }
+        let g; try { g = await POST(`/api/activities/${a.id}/check`, { answers: ans }); } catch (er) { m.textContent = 'ส่งไม่สำเร็จ: ' + (er.message || er); return; }
+        if (g.ok) { say(`<p>✅ ผ่านแล้ว ถูก ${g.correct} จาก ${g.total} ข้อ กำลังบันทึกว่าเรียนรู้แล้ว…</p>`, '#2e9e5b'); btn._pass = true; btn.click(); }
+        else say(`<p>ถูก ${g.correct} จาก ${g.total} ข้อ ต้องถูกอย่างน้อย ${g.need} ข้อ</p><p>กลับไปอ่านเนื้อหาทบทวน แล้วกดปุ่ม “ฉันเรียนรู้เนื้อหานี้แล้ว” ใหม่ได้ในอีก ${g.cool} วินาที จะได้ชุดคำถามชุดใหม่</p>`, '#d9534f');
+      };
+    }, true);
+  }
   async function learnItem2(v, a, cs) {
     if (!a) return _li(v, a);
     cs = cs || (await loadAll()).cs;
     const n = chapOf(a), c = n ? cs.st[n] : null;
     if (c && c.locked && ![2, 3, 4].includes(stage(a))) { v.innerHTML = `<a href="#/learn">← เรียนรู้ทั้งหมด</a><div class="card mt center"><h2>🔒 บทที่ ${n} ยังไม่เปิด</h2><p>ต้องทำบทที่ ${c.prevN} ให้จบก่อน (อ่านเนื้อหาและส่งแบบทดสอบท้ายบท) บทนี้จึงจะเปิดให้เรียน</p><a class="btn" href="#/learn">กลับไปที่เส้นทางการเรียนรู้</a></div>`; return; }
+    if (c && c.needRead && (stage(a) === 6 || stage(a) === 5)) { v.innerHTML = `<a href="#/learn">← เรียนรู้ทั้งหมด</a><div class="card mt center"><h2>📖 อ่านเนื้อหาบทที่ ${n} ก่อน</h2><p>ต้องอ่านเนื้อหาบทที่ ${n} แล้วกด “ฉันเรียนรู้เนื้อหานี้แล้ว” จึงจะเล่นบัตรคำ/เกม ทำงานประจำบท ส่งใบงาน และทำแบบทดสอบได้</p><a class="btn" href="#/learn/${c.rd.id}">▶ ไปอ่านเนื้อหาบทที่ ${n}</a></div>`; return; }
     await _li(v, a);
+    if (c && stage(a) === 1 && n >= READ_FIRST && !isDone(a)) {   // ต้องอ่านอย่างน้อย 5 นาทีก่อนกดปุ่ม (เซิร์ฟเวอร์ตรวจซ้ำ)
+      const btn = v.querySelector('[data-act="lmark"]');
+      if (btn) {
+        btn.disabled = true; btn.textContent = '⏳ กำลังเริ่มจับเวลาอ่าน…';
+        let left = 300; try { left = (await POST(`/api/activities/${a.id}/open`, {})).wait; } catch (e) { /* ใช้ค่าเริ่มต้น */ }
+        const fmt = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+        const tick = () => {
+          if (!document.body.contains(btn)) return;
+          if (left <= 0) { btn.disabled = false; btn.textContent = '✓ ฉันเรียนรู้เนื้อหานี้แล้ว'; readCheckGate(btn, a); return; }
+          btn.textContent = `📖 อ่านเนื้อหาให้ละเอียด… ปุ่มจะกดได้ในอีก ${fmt(left)} นาที`; left--; setTimeout(tick, 1000);
+        };
+        tick();
+      }
+    }
     const flat = flatSteps(cs), i = flat.findIndex(x => x.id === a.id);
     const prev = i > 0 ? flat[i - 1] : null, next = i >= 0 && i < flat.length - 1 ? flat[i + 1] : null;
     v.insertAdjacentHTML('beforeend', `<div class="lnav">${prev ? `<a class="btn sec" href="${prev.href}">‹ ก่อนหน้า<small>${esc(prev.name)}</small></a>` : '<span></span>'}<a class="btn sec" href="#/learn">🏠 หน้าแรกบทเรียน</a>${next ? `<a class="btn" href="${next.href}">ถัดไป ›<small>${esc(next.name)}</small></a>` : '<span></span>'}</div>`);
@@ -647,6 +747,7 @@ async function weekCard(v) {
   const _sq = SV.quiz;
   SV.quiz = async (v, args) => {
     const id = args && args[0], q = (S.lqz || []).find(x => x.id === Number(id));
+    if (q) { const m = /^แบบทดสอบท้ายบท\s*บทที่\s*(\d+)/.exec(q.title), cs = m && S.chapState(S.learn || [], S.lqz || []), c = cs && cs.st[Number(m[1])]; if (c && c.needRead && c.rd) { v.innerHTML = `<a href="#/learn">← เรียนรู้ทั้งหมด</a><div class="card mt center"><h2>📖 อ่านเนื้อหาบทที่ ${m[1]} ก่อน</h2><p>ต้องอ่านเนื้อหาบทนี้แล้วกด “ฉันเรียนรู้เนื้อหานี้แล้ว” จึงจะทำแบบทดสอบท้ายบทได้</p><a class="btn" href="#/learn/${c.rd.id}">▶ ไปอ่านเนื้อหา</a></div>`; return; } }
     if (q && q.max_attempts === 1 && !q.attempts_used && !confirmedQuiz[id]) {
       if (!confirm('แบบทดสอบนี้ “ทำได้ครั้งเดียว” และนับเป็นคะแนน\nเมื่อกดตกลงแล้วจะเริ่มจับเวลาทันที (' + q.duration_min + ' นาที) แม้ปิดหน้าเว็บเวลาก็เดินต่อ\n\nพร้อมเริ่มทำใช่ไหม?')) { location.hash = '#/learn'; return; }
       confirmedQuiz[id] = true;
@@ -665,7 +766,127 @@ async function weekCard(v) {
   }
   A.lockhint = el => {
     const n = Number(el.dataset.n), cs = S.chapState(S.learn || [], S.lqz || []), c = cs.st[n]; if (!c) return;
+    if (el.dataset.read && c.rd) { modal(`<div class="center"><div style="font-size:3rem">📖</div><h2>อ่านเนื้อหาบทที่ ${n} ก่อนนะ</h2><p>ใบงานและแบบทดสอบท้ายบทจะเปิดเมื่อคุณ<b>อ่านเนื้อหา</b>บทที่ ${n} แล้วกด “ฉันเรียนรู้เนื้อหานี้แล้ว”</p><div class="row" style="justify-content:center;gap:.6rem"><a class="btn" href="#/learn/${c.rd.id}" onclick="closeModal()">▶ ไปอ่านเนื้อหา</a><button class="btn sec" type="button" data-act="close">ไว้ก่อน</button></div></div>`); return; }
     const t = nextTodo(cs, c.prevN);
     modal(`<div class="center"><div style="font-size:3rem">🔒</div><h2>ทำบทที่ ${c.prevN} ให้จบก่อนนะ</h2><p>บทที่ ${n} จะเปิดให้เรียนเมื่อคุณ<b>อ่านเนื้อหา</b>และ<b>ส่งแบบทดสอบท้ายบท</b>ของบทที่ ${c.prevN} เรียบร้อยแล้ว</p><div class="row" style="justify-content:center;gap:.6rem"><a class="btn" href="${t.href}" onclick="closeModal()">▶ ${esc(t.what)}</a><button class="btn sec" type="button" data-act="close">ไว้ก่อน</button></div></div>`);
   };
+}
+
+/* v3.42 นักศึกษา: ใบงานบทที่ 2 ขึ้นไปต้องอ่านเนื้อหาบทก่อน (เซิร์ฟเวอร์ตรวจซ้ำอีกชั้น) */
+{
+  const _sa = SV.assignments;
+  SV.assignments = async (v, args) => {
+    try {
+      const [acts, qz, asg] = await Promise.all([GET('/api/activities'), GET('/api/quizzes').catch(() => []), GET('/api/assignments')]);
+      const cs = S.chapState(acts, qz);
+      const blocked = asg.filter(a => { const m = /^(?:ใบงาน|แบบฝึกหัด)บทที่\s*(\d+)(?!\d)/.exec(a.title || ''); const c = m && cs.st[Number(m[1])]; return c && c.needRead && c.rd; })
+        .map(a => { const n = Number((/บทที่\s*(\d+)/.exec(a.title) || [])[1]); return { a, n, c: cs.st[n] }; });
+      const hit = args && args[0] ? blocked.find(x => x.a.id === Number(args[0])) : null;
+      if (hit) { v.innerHTML = `<a href="#/assignments">← งานทั้งหมด</a><div class="card mt center"><h2>📖 อ่านเนื้อหาบทที่ ${hit.n} ก่อน</h2><p>ต้องอ่านเนื้อหาบทที่ ${hit.n} อย่างน้อย 5 นาที แล้วกด “ฉันเรียนรู้เนื้อหานี้แล้ว” จึงจะดูใบงานและส่งงานได้</p><a class="btn" href="#/learn/${hit.c.rd.id}">▶ ไปอ่านเนื้อหาบทที่ ${hit.n}</a></div>`; return; }
+      await _sa(v, args);
+      if (!blocked.length) return;
+      const note = `<div class="note" style="border-left:6px solid #ffc21a">📖 ต้องอ่านเนื้อหาก่อนส่งใบงาน: ${blocked.map(x => `<a href="#/learn/${x.c.rd.id}">${esc(x.a.title)}</a>`).join(' · ')}</div>`;
+      v.insertAdjacentHTML('afterbegin', note);
+    } catch (e) { return _sa(v, args); }
+  };
+}
+
+// v3.47 ครู: ตารางสรุปการเข้าเรียนรายคน (มา/สาย/ลา/ขาด) ต่อท้ายหน้า “เช็คชื่อ” เรียงคนที่ขาดมากสุดก่อน
+if (typeof TV !== 'undefined' && TV.attendance) {
+  const _tatt = TV.attendance;
+  TV.attendance = async v => {
+    await _tatt(v);
+    if (!S.sel) return;
+    try {
+      const g = await GET('/api/grades?section=' + S.sel);
+      const rows = (g.rows || []).slice().sort((a, b) => b.att.absent - a.att.absent || (a.att.pct ?? 101) - (b.att.pct ?? 101) || String(a.code).localeCompare(String(b.code)));
+      const total = g.sessions || (rows[0] ? rows[0].att.total : 0), limit = g.grading.riskAttendance;
+      const lvl = r => r.att.absent >= 3 || (r.att.pct != null && r.att.pct < 60) ? ['bad', 'ควรติดตาม'] : (r.att.absent >= 1 || (r.att.pct != null && r.att.pct < limit)) ? ['warn', 'เฝ้าระวัง'] : ['ok', 'ปกติ'];
+      const body = rows.map(r => { const [c, t] = lvl(r); return `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td class="n">${r.att.present}</td><td class="n">${r.att.late}</td><td class="n">${r.att.leave}</td><td class="n"><b>${r.att.absent}</b></td><td class="n">${r.att.pct == null ? '–' : f1(r.att.pct) + '%'}</td><td><span class="chip ${c}">${t}</span></td></tr>`; }).join('');
+      v.insertAdjacentHTML('beforeend', `<div class="card mt"><h3>สรุปการเข้าเรียนรายคน (เปิดคาบแล้ว ${total} คาบ)</h3>
+      <p class="small mute">“ขาด” = ไม่มีบันทึกเช็คชื่อในคาบที่เปิดแล้ว · เรียงคนที่ขาดมากสุดไว้บนสุด · ควรติดตาม = ขาด ≥ 3 คาบ หรือเข้าเรียนต่ำกว่า 60% · เฝ้าระวัง = ขาด 1–2 คาบ หรือต่ำกว่าเกณฑ์เตือน ${limit}% — อาจารย์เป็นผู้ตัดสินใจเสมอ</p>
+      ${rows.length ? `<div class="tw"><table><tr><th>รหัส</th><th>ชื่อ</th><th class="n">มา</th><th class="n">สาย</th><th class="n">ลา</th><th class="n">ขาด</th><th class="n">เข้าเรียน</th><th>ระดับ</th></tr>${body}</table></div>` : '<div class="empty">ยังไม่มีนักศึกษาในกลุ่มนี้</div>'}</div>`);
+    } catch (e) { /* ไม่กระทบหน้าเช็คชื่อเดิม */ }
+  };
+}
+
+// v3.48 ระบบขอลา: นักศึกษากรอกข้อมูล เหตุผล แนบหลักฐาน → ครูอนุมัติ/ไม่อนุมัติ (อนุมัติแล้วคาบในช่วงวันลาถูกบันทึกเป็น “ลา”)
+{
+  const LT = { sick: 'ลาป่วย', personal: 'ลากิจ', other: 'อื่น ๆ' }, LK = { class: 'การเรียน', lab: 'การฝึกปฏิบัติการ', exam: 'การสอบ' };
+  const LS = { pending: ['รอพิจารณา', 'warn'], approved: ['อนุมัติแล้ว', 'ok'], rejected: ['ไม่อนุมัติ', 'bad'] };
+  const dth = d => { try { return new Date(d + 'T00:00:00').toLocaleDateString('th-TH', { dateStyle: 'medium' }); } catch (e) { return d; } };
+  const range = r => r.date_from === r.date_to ? dth(r.date_from) : dth(r.date_from) + ' – ' + dth(r.date_to);
+  const fileLinks = r => r.files.map((f, i) => `<a href="${FU(`/api/leaves/${r.id}/file/${i}`)}" target="_blank" rel="noopener">📎 ${esc(f.name)}</a>`).join('<br>');
+  if (!STUDENT_TABS.some(t => t[0] === 'leave')) { const i = STUDENT_TABS.findIndex(t => t[0] === 'checkin'); STUDENT_TABS.splice(i + 1, 0, ['leave', '📝 ใบลา']); }
+  if (!TEACHER_TABS.some(t => t[0] === 'leaves')) { const i = TEACHER_TABS.findIndex(t => t[0] === 'attendance'); TEACHER_TABS.splice(i + 1, 0, ['leaves', '📝 ใบลา']); }
+
+  SV.leave = async v => {
+    const list = await GET('/api/leaves'), last = list[0] || {};
+    v.innerHTML = `<h2>📝 ใบลา</h2>
+    <div class="card" style="border-left:6px solid #ffc21a"><h3>กติกาการลา</h3>
+      <p><b>ขาดเรียน 3 คาบขึ้นไป หรือเข้าเรียนต่ำกว่า 60% จะได้ มส.</b> การลาต้องมี <b>ใบลาพร้อมหลักฐานประกอบ</b> และได้รับอนุมัติจากอาจารย์ผู้สอน</p>
+      <ul><li>ลาป่วย: ต้องแนบสำเนาใบรับรองแพทย์</li><li>ลากิจในวันที่มีการสอบ: ต้องมีเหตุผลอันสมควรหรือจำเป็น</li><li>กรอกข้อมูลด้านล่าง แล้วกด <b>“พิมพ์ใบลา”</b> ในรายการใบลาของฉัน ระบบจะสร้างใบลาที่กรอกข้อมูลครบให้ ลงชื่อแล้วถ่ายรูป/สแกนมาแนบ</li></ul>
+      <p><a class="btn sec" href="leave-form.pdf" target="_blank" rel="noopener">⬇ แบบฟอร์มเปล่า (PDF)</a></p></div>
+    <div class="card"><h3>กรอกข้อมูลการลา</h3>
+    <form data-form="leave"><div class="grid g2">
+      <div><label>ชื่อ-สกุล</label><input value="${esc(S.me.name)}" disabled></div>
+      <div><label>รหัสนักศึกษา</label><input value="${esc(S.me.code || S.me.username || '')}" disabled></div>
+      <div><label>สาขาวิชา *</label><input name="major" required maxlength="100" value="${esc(last.major || '')}" placeholder="เช่น วิทยาการคอมพิวเตอร์"></div>
+      <div><label>คณะ *</label><input name="faculty" required maxlength="100" value="${esc(last.faculty || '')}" placeholder="เช่น วิทยาศาสตร์และเทคโนโลยี"></div>
+      <div><label>ชั้นปีที่ *</label><input name="year_level" required maxlength="2" inputmode="numeric" value="${esc(last.year_level || '')}" placeholder="เช่น 1"></div>
+      <div><label>ประเภทการลา *</label><select name="type"><option value="sick">ลาป่วย</option><option value="personal">ลากิจ</option><option value="other">อื่น ๆ</option></select></div>
+      <div><label>เบอร์โทรติดต่อ</label><input name="phone" inputmode="tel" placeholder="เช่น 0812345678"></div>
+      <div><label>ลาตั้งแต่วันที่ *</label><input name="date_from" type="date" required></div>
+      <div><label>ถึงวันที่ *</label><input name="date_to" type="date" required></div></div>
+      <label class="mt">ในวันดังกล่าวมี (เลือกได้หลายข้อ)</label>
+      <div class="row"><label><input type="checkbox" name="k" value="class"> การเรียน</label> <label><input type="checkbox" name="k" value="lab"> การฝึกปฏิบัติการ</label> <label><input type="checkbox" name="k" value="exam"> การสอบ</label></div>
+      <label class="mt">เหตุผลการลา * (อธิบายให้ชัดเจน)</label><textarea name="reason" rows="3" required placeholder="เช่น เป็นไข้หวัดใหญ่ แพทย์ให้พักรักษาตัว 3 วัน"></textarea>
+      <label class="mt">หลักฐานที่แนบ (ระบุชื่อเอกสาร เช่น ใบรับรองแพทย์)</label><input name="evidence_note" maxlength="300" placeholder="เช่น ใบรับรองแพทย์ โรงพยาบาล...">
+      <label class="mt">ไฟล์หลักฐาน * (ใบลาที่เซ็นแล้ว และใบรับรองแพทย์ถ้าลาป่วย · สูงสุด 3 ไฟล์ ไฟล์ละไม่เกิน 10MB · PDF/รูปภาพ)</label>
+      <input type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.doc,.docx">
+      <p class="small mute">ข้อมูลที่ยื่นเป็นความจริงทุกประการ หากพบว่าเป็นเท็จถือเป็นการทุจริต</p>
+      <button class="btn mt" type="submit">ส่งใบลา</button></form></div>
+    <div class="card"><h3>ใบลาของฉัน</h3>${list.length ? `<div class="tw"><table><tr><th>ส่งเมื่อ</th><th>ประเภท</th><th>วันที่ลา</th><th>เหตุผล</th><th>หลักฐาน</th><th>สถานะ</th><th></th></tr>${list.map(r => `<tr><td>${dt(r.created_at)}</td><td>${LT[r.type] || ''}</td><td>${range(r)}</td><td>${esc(r.reason)}</td><td class="small">${fileLinks(r)}</td><td><span class="chip ${LS[r.status][1]}">${LS[r.status][0]}</span>${r.comment ? `<div class="small mute">${esc(r.comment)}</div>` : ''}</td><td><button class="btn s sec" data-act="leaveprint" data-id="${r.id}">🖨 พิมพ์ใบลา</button></td></tr>`).join('')}</table></div>` : '<div class="empty">ยังไม่มีใบลา</div>'}</div>`;
+  };
+  const FC = '<span style="display:inline-block;width:1em;height:1em;border:1px solid #000;text-align:center;line-height:1em;font-size:.8em">', ck = on => FC + (on ? '✓' : '&nbsp;') + '</span>';
+  const ul = t => `<span style="border-bottom:1px dotted #000;padding:0 .4em">${esc(t || '') || '&emsp;&emsp;&emsp;&emsp;'}</span>`;
+  A.leaveprint = el => safe(async () => {
+    const r = (await GET('/api/leaves')).find(x => x.id == el.dataset.id); if (!r) throw new Error('ไม่พบใบลา');
+    const w = window.open('', '_blank'); if (!w) throw new Error('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาต pop-up แล้วลองอีกครั้ง');
+    const sub = r.date_from === r.date_to ? dth(r.date_from) : dth(r.date_from) + ' ถึง ' + dth(r.date_to);
+    const lines = n => '<div style="border-bottom:1px dotted #000;height:1.9em"></div>'.repeat(n);
+    w.document.write(`<!doctype html><html lang="th"><meta charset="utf-8"><title>ใบลา</title><style>@page{size:A4;margin:18mm}body{font:16pt/1.6 'TH Sarabun New','Sarabun',Tahoma,sans-serif;color:#000}h3{text-align:center;margin:0}p{margin:.2em 0}.r{text-align:right}.i{text-indent:2em}.s{margin-top:1.2em;text-align:right}small{font-size:13pt}</style><body>
+    <h3>แบบฟอร์มใบลา สำหรับนักศึกษา</h3><h3>มหาวิทยาลัยราชภัฏสงขลา</h3>
+    <p class="r">วันที่ ${ul(dth(new Date(r.created_at).toISOString().slice(0, 10)))}</p>
+    <p>เรียน อาจารย์ผู้สอนวิชา ${ul('GEN1401 เทคโนโลยีดิจิทัลเพื่อชีวิตวิถีใหม่')}</p>
+    <p class="i">ด้วยข้าพเจ้า ${ul(S.me.name)} รหัสนักศึกษา ${ul(S.me.code || S.me.username || '')} สาขาวิชา ${ul(r.major)} คณะ ${ul(r.faculty)} ชั้นปีที่ ${ul(r.year_level)} มีความประสงค์ขออนุญาต ${ck(r.type === 'sick')} ลาป่วย ${ck(r.type === 'personal')} ลากิจ ${ck(r.type === 'other')} อื่น ๆ เนื่องจาก ${ul(r.reason)}</p>
+    <p class="i">ข้าพเจ้าจึงขอลาตั้งแต่วันที่ ${ul(sub)} ซึ่งในวันดังกล่าวมี ${ck(r.kinds.includes('class'))} การเรียน ${ck(r.kinds.includes('lab'))} การฝึกปฏิบัติการ ${ck(r.kinds.includes('exam'))} การสอบ รายวิชา ${ul('GEN1401 เทคโนโลยีดิจิทัลเพื่อชีวิตวิถีใหม่')} และเมื่อครบกำหนดแล้วข้าพเจ้าจะมาเรียนตามปกติ</p>
+    <p class="i">ข้าพเจ้าขอรับรองว่า ข้อความดังกล่าวข้างต้นเป็นความจริงทุกประการและได้แนบหลักฐานเพื่อประกอบการพิจารณา ดังนี้ ${ul(r.evidence_note || (r.files || []).map(f => f.name).join(', '))}</p>
+    <p class="s">ด้วยความเคารพอย่างสูง</p><p class="s" style="margin-top:2em">(ลงชื่อ) ………………………………………… นักศึกษาผู้ยื่นคำร้อง<br>เบอร์โทร ${ul(r.phone)}</p>
+    <p style="margin-top:1em"><b>ความเห็นของอาจารย์ที่ปรึกษา</b></p>${lines(2)}<p class="s">(ลงชื่อ) …………………………………………<br>( …………………………………………  )</p>
+    <p><b>ความเห็นของอาจารย์ผู้รับผิดชอบรายวิชา</b> ${ul('ผศ.สารภี จุลแก้ว')}</p>${lines(2)}<p class="s">(ลงชื่อ) …………………………………………<br>( …………………………………………  )</p>
+    <p><small>***หมายเหตุ หากเป็นการลาป่วย ต้องแนบสำเนาใบรับรองแพทย์<br>หากเป็นการลากิจในวันที่มีการสอบ ต้องมีเหตุผลอันสมควรหรือจำเป็น</small></p>
+    <script>onload=()=>setTimeout(()=>print(),400)<\/script></body></html>`);
+    w.document.close();
+  });
+  F.leave = async f => safe(async () => {
+    const files = [...(f.files.files || [])];
+    if (!files.length) throw new Error('กรุณาแนบหลักฐานอย่างน้อย 1 ไฟล์');
+    if (files.length > 3) throw new Error('แนบได้สูงสุด 3 ไฟล์');
+    if (files.some(x => x.size > 10 * 1024 * 1024)) throw new Error('มีไฟล์ใหญ่เกิน 10MB');
+    toast('กำลังอัปโหลดหลักฐาน…');
+    const up = []; for (const x of files) up.push(await uploadFile('/api/leaves/upload-url', x));
+    await POST('/api/leaves', { major: f.major.value, faculty: f.faculty.value, year_level: f.year_level.value, evidence_note: f.evidence_note.value, type: f.type.value, date_from: f.date_from.value, date_to: f.date_to.value, phone: f.phone.value, reason: f.reason.value, kinds: [...f.querySelectorAll('input[name=k]:checked')].map(x => x.value), files: up });
+    toast('ส่งใบลาแล้ว รออาจารย์พิจารณา'); render();
+  });
+
+  TV.leaves = async v => {
+    if (!S.sel) { v.innerHTML = noSection(); return; }
+    const list = await GET('/api/leaves?section=' + S.sel), wait = list.filter(r => r.status === 'pending').length;
+    v.innerHTML = `<div class="row sp"><h2>📝 ใบลา</h2>${secSelect()}</div>
+    <p class="small mute">รอพิจารณา ${wait} ใบ · อนุมัติแล้ว คาบที่เปิดเช็คชื่อในช่วงวันลาจะถูกบันทึกเป็น “ลา” (ไม่ทับคาบที่นักศึกษาเช็คชื่อมา/สายแล้ว) · ถ้า <b>ไม่อนุมัติ</b> จะนับเป็น <b>ขาดเรียน</b> · คาบที่เปิดหลังอนุมัติให้กดอนุมัติซ้ำหรือบันทึกลาเองในหน้าห้องเช็คชื่อ</p>
+    <div class="card flat">${list.length ? `<div class="tw"><table><tr><th>ส่งเมื่อ</th><th>รหัส</th><th>ชื่อ</th><th>ประเภท</th><th>วันที่ลา</th><th>วันนั้นมี</th><th>เหตุผล</th><th>หลักฐาน</th><th>สถานะ</th><th></th></tr>${list.map(r => `<tr><td>${dt(r.created_at)}</td><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${LT[r.type] || ''}</td><td>${range(r)}</td><td class="small">${r.kinds.map(k => LK[k]).join(', ') || '–'}</td><td>${esc(r.reason)}${r.phone ? `<div class="small mute">โทร ${esc(r.phone)}</div>` : ''}</td><td class="small">${fileLinks(r)}</td><td><span class="chip ${LS[r.status][1]}">${LS[r.status][0]}</span>${r.comment ? `<div class="small mute">${esc(r.comment)}</div>` : ''}</td><td class="nowrap">${r.status !== 'approved' ? `<button class="btn s" data-act="leaveok" data-id="${r.id}">อนุมัติ</button> ` : ''}${r.status !== 'rejected' ? `<button class="btn s sec" data-act="leaveno" data-id="${r.id}">ไม่อนุมัติ</button>` : ''}</td></tr>`).join('')}</table></div>` : '<div class="empty">ยังไม่มีใบลาในกลุ่มนี้</div>'}</div>`;
+  };
+  A.leaveok = el => safe(async () => { const r = await PUT('/api/leaves/' + el.dataset.id, { status: 'approved' }); toast(`อนุมัติแล้ว (บันทึกลา ${r.marked} คาบ)`); render(); });
+  A.leaveno = el => safe(async () => { const c = prompt('เหตุผลที่ไม่อนุมัติ (นักศึกษาจะเห็นข้อความนี้)'); if (c === null) return; const r = await PUT('/api/leaves/' + el.dataset.id, { status: 'rejected', comment: c }); toast('ไม่อนุมัติ — นับเป็นขาดเรียน' + (r.unmarked ? ` (ปรับ ${r.unmarked} คาบจาก “ลา” เป็น “ขาด”)` : '')); render(); });
 }
