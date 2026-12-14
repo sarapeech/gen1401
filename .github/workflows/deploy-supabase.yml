@@ -15,4 +15,4 @@ jobs:
       - name: Deploy
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: supabase functions deploy api --project-ref rvwmfawxnvvhowgtydmc --no-verify-jwt --use-api
+        run: supabase functions deploy api --project-ref rvwmfawxnvvhowgtydmc --no-verify-jwt --use-api --yes
