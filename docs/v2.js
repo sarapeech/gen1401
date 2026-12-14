@@ -220,9 +220,12 @@ A.aitest = el => safe(async () => { el.disabled = true; $('#aitr').textContent =
     const total = list.length, att = cnt.present + cnt.late, pct = total ? Math.round(att * 1000 / total) / 10 : 0;
     const maxW = list.reduce((m, s) => Math.max(m, s.week || 0), 0), by = {};
     list.forEach(s => (by[s.week] = by[s.week] || []).push(s));
-    const rows = [];
-    for (let w = 1; w <= maxW; w++) {
+    const rows = [], an = list.slice().sort((x, y) => y.started_at - x.started_at)[0];
+    // คาดการณ์วันที่ของแต่ละสัปดาห์จากคาบล่าสุด (สัปดาห์ละ 7 วัน) — สัปดาห์ที่ถึงแล้วแต่ไม่เปิดเช็คชื่อ = วันหยุด/ไปราชการ, ที่ยังไม่ถึง = รอ
+    const past = w => an ? an.started_at + (w - an.week) * 7 * 864e5 < Date.now() - 864e5 : false;
+    for (let w = 1; w <= Math.max(16, maxW); w++) {
       if (by[w]) by[w].slice().sort((x, y) => x.started_at - y.started_at).forEach(s => rows.push(`<tr${s.status === 'absent' ? ' style="background:var(--bad-l,#fdecea)"' : ''}><td>สัปดาห์ ${w}${s.title ? ' · ' + esc(s.title) : ''}</td><td>${dt(s.started_at)}</td><td><span class="chip ${ST[s.status][1]}">${ST[s.status][0]}</span></td></tr>`));
+      else if (past(w) === false) rows.push(`<tr style="opacity:.6"><td>สัปดาห์ ${w}</td><td class="mute">–</td><td><span class="chip">ยังไม่ถึง</span></td></tr>`);
       else rows.push(`<tr><td>สัปดาห์ ${w}</td><td class="mute">–</td><td><span class="chip">ไม่มีการเช็คชื่อ</span> <span class="small mute">(วันหยุดราชการ หรืออาจารย์ไปราชการ — ไม่นับเป็นขาด)</span></td></tr>`);
     }
     const absW = list.filter(s => s.status === 'absent').sort((x, y) => x.started_at - y.started_at);
