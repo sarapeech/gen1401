@@ -209,6 +209,32 @@ F.aiconf = f => safe(async () => {
 A.aitest = el => safe(async () => { el.disabled = true; $('#aitr').textContent = 'กำลังทดสอบ…'; try { await POST('/api/ai/test'); $('#aitr').innerHTML = '<span class="chip ok">เชื่อมต่อสำเร็จ</span>'; } catch (e) { $('#aitr').innerHTML = `<span class="chip bad">${esc(e.message)}</span>`; } finally { el.disabled = false; } });
 
 
+
+/* =================== v3.49 นักศึกษาดูประวัติเข้าเรียนรายสัปดาห์ (มา/สาย/ลา/ขาด และสัปดาห์ที่ไม่ได้เปิดเช็คชื่อ) =================== */
+{
+  const orig = SV.checkin;
+  SV.checkin = async (v, a) => {
+    await orig(v, a);
+    const list = await GET('/api/class-sessions').catch(() => null); const old = v.querySelector('.card.flat'); if (!list || !old) return;
+    const cnt = { present: 0, late: 0, leave: 0, absent: 0 }; list.forEach(s => cnt[s.status] = (cnt[s.status] || 0) + 1);
+    const total = list.length, att = cnt.present + cnt.late, pct = total ? Math.round(att * 1000 / total) / 10 : 0;
+    const maxW = list.reduce((m, s) => Math.max(m, s.week || 0), 0), by = {};
+    list.forEach(s => (by[s.week] = by[s.week] || []).push(s));
+    const rows = [];
+    for (let w = 1; w <= maxW; w++) {
+      if (by[w]) by[w].slice().sort((x, y) => x.started_at - y.started_at).forEach(s => rows.push(`<tr${s.status === 'absent' ? ' style="background:var(--bad-l,#fdecea)"' : ''}><td>สัปดาห์ ${w}${s.title ? ' · ' + esc(s.title) : ''}</td><td>${dt(s.started_at)}</td><td><span class="chip ${ST[s.status][1]}">${ST[s.status][0]}</span></td></tr>`));
+      else rows.push(`<tr><td>สัปดาห์ ${w}</td><td class="mute">–</td><td><span class="chip">ไม่มีการเช็คชื่อ</span> <span class="small mute">(วันหยุดราชการ หรืออาจารย์ไปราชการ — ไม่นับเป็นขาด)</span></td></tr>`);
+    }
+    const absW = list.filter(s => s.status === 'absent').sort((x, y) => x.started_at - y.started_at);
+    const warn = cnt.absent >= 3 || (total >= 4 && pct < 60);
+    old.outerHTML = `<div class="card"><h3>สรุปการเข้าเรียนของฉัน</h3>
+      <div class="row" style="gap:.5rem;flex-wrap:wrap"><span class="chip ok">มา ${cnt.present}</span><span class="chip warn">สาย ${cnt.late}</span><span class="chip blue">ลา ${cnt.leave}</span><span class="chip bad">ขาด ${cnt.absent}</span><span class="chip">เปิดเช็คชื่อแล้ว ${total} คาบ</span><span class="chip ${pct >= 60 ? 'ok' : 'bad'}">เข้าเรียน ${pct}%</span></div>
+      ${absW.length ? `<p class="mt"><b>ที่ขาด:</b> ${absW.map(s => `สัปดาห์ ${s.week} (${dt(s.started_at)})`).join(' · ')}</p>` : '<p class="mt">ยังไม่มีคาบที่ขาด 🎉</p>'}
+      ${warn ? '<div class="err mt">⚠ ขาดเรียน 3 คาบขึ้นไป หรือเข้าเรียนต่ำกว่า 60% เสี่ยงได้ มส. — หากลาจริงให้ยื่น <a href="#/leave">ใบลา</a> พร้อมหลักฐาน</div>' : ''}</div>
+    <div class="card flat"><h3 style="padding:1rem 1rem 0">ประวัติรายสัปดาห์</h3><div class="tw"><table><tr><th>สัปดาห์</th><th>วันที่</th><th>สถานะ</th></tr>${rows.join('') || '<tr><td colspan="3" class="empty">ยังไม่มีคาบเรียน</td></tr>'}</table></div></div>`;
+  };
+}
+
 /* =================== Tutor: ถามตอบทุกเรื่อง =================== */
 {
   if (!STUDENT_TABS.some(t => t[0] === 'tutor')) { const i = STUDENT_TABS.findIndex(t => t[0] === 'learn'); STUDENT_TABS.splice(i + 1, 0, ['tutor', '🎓 Tutor']); }
