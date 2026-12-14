@@ -197,15 +197,41 @@ window.drawAiSettings = async box => {
   box.innerHTML = `<div class="card"><h3>✨ ผู้ช่วย AI</h3><p class="small mute">key เก็บบนเซิร์ฟเวอร์เท่านั้น ไม่ส่งกลับมาที่เบราว์เซอร์ และนักศึกษาเรียกใช้ AI ไม่ได้ · แนะนำให้ตั้งเป็นตัวแปรสภาพแวดล้อม GEMINI_API_KEY / ANTHROPIC_API_KEY ตอนรันเซิร์ฟเวอร์ (ดู README)</p>
   <form data-form="aiconf"><label>ผู้ให้บริการที่ใช้</label><select name="provider"><option value="gemini" ${c.provider === 'gemini' ? 'selected' : ''}>Gemini (Google)</option><option value="anthropic" ${c.provider === 'anthropic' ? 'selected' : ''}>Claude (Anthropic)</option></select>
   <div class="grid g2">${keyRow('gemini', 'Gemini', 'สร้างได้ที่ aistudio.google.com/apikey')}${keyRow('anthropic', 'Claude', 'สร้างได้ที่ console.anthropic.com')}
-  <div><label>ชื่อรุ่น Gemini</label><input name="m_gemini" value="${esc(c.models.gemini)}"></div><div><label>ชื่อรุ่น Claude</label><input name="m_anthropic" value="${esc(c.models.anthropic)}"></div></div>
+  <div><label>ชื่อรุ่น Gemini</label><input name="m_gemini" value="${esc(c.models.gemini)}"></div><div><label>ชื่อรุ่น Claude</label><input name="m_anthropic" value="${esc(c.models.anthropic)}"></div>
+  <div><label>ชื่อรุ่นของเมนู Tutor (ใช้ Gemini)</label><input name="m_tutor" value="${esc(c.tutorModel || 'gemini-flash-latest')}"></div></div>
   <div class="small mute">ถ้าผู้ให้บริการเปลี่ยนชื่อรุ่น ให้แก้ช่องชื่อรุ่นให้ตรงกับที่เปิดให้ใช้</div>
   <div class="row mt"><button class="btn" type="submit">บันทึก</button><button class="btn sec" type="button" data-act="aitest">ทดสอบการเชื่อมต่อ</button><span id="aitr" class="small"></span></div></form></div>`;
 };
 F.aiconf = f => safe(async () => {
-  await PUT('/api/ai/settings', { provider: f.provider.value, models: { gemini: f.m_gemini.value, anthropic: f.m_anthropic.value }, keys: { gemini: f.k_gemini.value, anthropic: f.k_anthropic.value } });
+  await PUT('/api/ai/settings', { provider: f.provider.value, tutorModel: f.m_tutor.value, models: { gemini: f.m_gemini.value, anthropic: f.m_anthropic.value }, keys: { gemini: f.k_gemini.value, anthropic: f.k_anthropic.value } });
   toast('บันทึกการตั้งค่า AI แล้ว'); window.drawAiSettings($('#aiset'));
 });
 A.aitest = el => safe(async () => { el.disabled = true; $('#aitr').textContent = 'กำลังทดสอบ…'; try { await POST('/api/ai/test'); $('#aitr').innerHTML = '<span class="chip ok">เชื่อมต่อสำเร็จ</span>'; } catch (e) { $('#aitr').innerHTML = `<span class="chip bad">${esc(e.message)}</span>`; } finally { el.disabled = false; } });
+
+
+/* =================== Tutor: ถามตอบทุกเรื่อง =================== */
+{
+  if (!STUDENT_TABS.some(t => t[0] === 'tutor')) { const i = STUDENT_TABS.findIndex(t => t[0] === 'learn'); STUDENT_TABS.splice(i + 1, 0, ['tutor', '🎓 Tutor']); }
+  if (!TEACHER_TABS.some(t => t[0] === 'tutor')) { const i = TEACHER_TABS.findIndex(t => t[0] === 'ai'); TEACHER_TABS.splice(i + 1, 0, ['tutor', '🎓 Tutor']); }
+  S.tutorChat = S.tutorChat || [];
+  const tutorView = async v => {
+    const st = await GET('/api/tutor/status').catch(() => ({ ready: false }));
+    v.innerHTML = `<div class="row sp"><h2>🎓 Tutor</h2><button class="btn sm sec" data-act="tutorclear">เริ่มคุยใหม่</button></div>
+    <div class="card"><p class="small mute">ถามได้ทุกเรื่อง ทั้งเนื้อหาในรายวิชาและความรู้ทั่วไป · Tutor จะอธิบายเป็นขั้นตอนและช่วยให้เข้าใจ ไม่ทำการบ้านแทน · คำตอบจาก AI อาจคลาดเคลื่อน ควรตรวจสอบกับแหล่งที่เชื่อถือได้ · อย่าพิมพ์รหัสผ่านหรือข้อมูลส่วนตัว</p>
+    ${st.ready ? '' : '<div class="chip warn">Tutor ยังไม่พร้อมใช้งาน — อาจารย์ต้องตั้ง Gemini API key ที่ ตั้งค่า &gt; ผู้ช่วย AI</div>'}
+    <div id="tu-chat" class="tuchat">${S.tutorChat.length ? S.tutorChat.map(m => `<div class="msg ${m.role}">${m.role === 'user' ? nl2br(m.text) : md(m.text)}</div>`).join('') : '<div class="msg assistant">สวัสดีค่ะ ฉันคือ Tutor อยากรู้เรื่องอะไร ถามได้เลย เช่น “อธิบายภัยฟิชชิ่งให้เข้าใจง่าย ๆ” หรือ “พ.ร.บ.คอมพิวเตอร์ ห้ามอะไรบ้าง”</div>'}</div>
+    <form data-form="tutor" class="row mt"><textarea name="t" style="min-height:60px;flex:1" placeholder="พิมพ์คำถามที่นี่…" maxlength="3000" ${st.ready ? '' : 'disabled'}></textarea><button class="btn" type="submit" ${st.ready ? '' : 'disabled'}>ส่ง</button></form></div>`;
+    const b = $('#tu-chat'); if (b) b.scrollTop = b.scrollHeight;
+  };
+  SV.tutor = tutorView; TV.tutor = tutorView;
+  F.tutor = f => safe(async () => {
+    const t = f.t.value.trim(); if (!t) return; S.tutorChat.push({ role: 'user', text: t }); f.t.value = '';
+    const box = $('#tu-chat'); box.insertAdjacentHTML('beforeend', `<div class="msg user">${nl2br(t)}</div><div class="msg assistant mute" id="tu-wait">กำลังคิด…</div>`); box.scrollTop = box.scrollHeight;
+    try { const r = await POST('/api/tutor/chat', { messages: S.tutorChat.slice(-12) }); S.tutorChat.push({ role: 'assistant', text: r.text }); $('#tu-wait').outerHTML = `<div class="msg assistant">${md(r.text)}</div>`; box.scrollTop = box.scrollHeight; }
+    catch (e) { S.tutorChat.pop(); const w = $('#tu-wait'); if (w) w.remove(); throw e; }
+  });
+  A.tutorclear = () => { S.tutorChat = []; render(); };
+}
 
 /* =================== STUDENT: เรียนรู้ =================== */
 
