@@ -238,6 +238,62 @@ A.aitest = el => safe(async () => { el.disabled = true; $('#aitr').textContent =
   };
 }
 
+
+/* =================== v3.50 ประเมินการสอนของอาจารย์ (นักศึกษา) + ผลประเมินและ log (อาจารย์) =================== */
+{
+  if (!STUDENT_TABS.some(t => t[0] === 'evaluate')) { const i = STUDENT_TABS.findIndex(t => t[0] === 'scores'); STUDENT_TABS.splice(i < 0 ? STUDENT_TABS.length : i + 1, 0, ['evaluate', '⭐ ประเมินการสอน']); }
+  if (!TEACHER_TABS.some(t => t[0] === 'evalres')) { const i = TEACHER_TABS.findIndex(t => t[0] === 'grades'); TEACHER_TABS.splice(i < 0 ? TEACHER_TABS.length - 2 : i + 1, 0, ['evalres', '⭐ ผลประเมินการสอน']); }
+  const SC = [[5, 'มากที่สุด'], [4, 'มาก'], [3, 'ปานกลาง'], [2, 'น้อย'], [1, 'น้อยที่สุด']];
+  SV.evaluate = async v => {
+    const f = await GET('/api/eval/form');
+    if (f.done) { v.innerHTML = `<h2>⭐ ประเมินการสอน</h2><div class="card"><div class="note" style="background:var(--ok-l);color:var(--ok)">✓ คุณประเมินการสอนแล้วเมื่อ ${dt(f.submitted_at)} — ขอบคุณที่สละเวลาค่ะ</div><p class="small mute">ผลประเมินเก็บแบบไม่ระบุตัวตน อาจารย์เห็นเพียงว่านักศึกษาประเมินแล้วหรือยัง แต่ไม่ทราบว่าใครตอบอะไร</p></div>`; return; }
+    if (!f.open) { v.innerHTML = '<h2>⭐ ประเมินการสอน</h2><div class="card"><div class="empty">ขณะนี้ยังไม่เปิดรับการประเมิน</div></div>'; return; }
+    v.innerHTML = `<h2>⭐ ประเมินการสอนของอาจารย์</h2>
+    <div class="card"><p>รายวิชา GEN1401 เทคโนโลยีดิจิทัลเพื่อชีวิตวิถีใหม่ · กรุณาประเมินตามความเป็นจริง <b>ผลประเมินไม่ระบุตัวตน</b> อาจารย์ไม่ทราบว่าใครตอบอะไร (ระบบจดแค่ว่าใครประเมินแล้ว) และส่งได้ <b>ครั้งเดียว</b> ตรวจให้แน่ใจก่อนกดส่ง</p>
+    <p class="small mute">เกณฑ์: ${SC.map(x => `${x[0]} = ${x[1]}`).join(' · ')}</p></div>
+    <form data-form="evalsub">${f.sections.map(sec => `<div class="card"><h3>${esc(sec.title)}</h3>${sec.items.map((t, i) => `<div class="evq" data-q="${sec.key}_${i}" style="padding:.6rem 0;border-top:1px solid #e6eaf0"><div>${i + 1}. ${esc(t)}</div>
+      <div class="row" style="gap:.4rem;flex-wrap:wrap;margin-top:.3rem">${SC.map(([n, l]) => `<label style="display:inline-flex;align-items:center;gap:.25rem;padding:.25rem .6rem;border:1px solid #cfd8e3;border-radius:999px;cursor:pointer"><input type="radio" name="${sec.key}_${i}" value="${n}"> ${n} <span class="small mute">${l}</span></label>`).join('')}</div></div>`).join('')}</div>`).join('')}
+      <div class="card"><h3>ความคิดเห็นเพิ่มเติม (ไม่บังคับ)</h3><textarea name="comment" maxlength="1000" rows="4" placeholder="ข้อเสนอแนะต่อการเรียนการสอน"></textarea>
+      <div id="evmsg"></div><button class="btn mt" type="submit">ส่งแบบประเมิน</button></div></form>`;
+    v._evSecs = f.sections;
+  };
+  F.evalsub = f => safe(async () => {
+    const secs = (await GET('/api/eval/form')).sections, answers = {}; let miss = null;
+    secs.forEach(sec => { answers[sec.key] = sec.items.map((_, i) => { const c = f.querySelector(`input[name=${sec.key}_${i}]:checked`); if (!c && !miss) miss = `${sec.key}_${i}`; return c ? Number(c.value) : 0; }); });
+    if (miss) { const q = f.querySelector(`[data-q=${miss}]`); q.scrollIntoView({ block: 'center', behavior: 'smooth' }); q.style.background = '#fdecea'; $('#evmsg').innerHTML = '<div class="err">กรุณาตอบให้ครบทุกข้อ (ข้อที่ยังไม่ตอบถูกไฮไลต์ไว้)</div>'; return; }
+    if (!confirm('ยืนยันส่งแบบประเมิน? ส่งแล้วแก้ไขไม่ได้')) return;
+    await POST('/api/eval', { answers, comment: f.comment.value }); toast('ส่งแบบประเมินแล้ว ขอบคุณค่ะ'); render();
+  });
+
+  const lvCls = m => m == null ? '' : m >= 4.51 ? 'ok' : m >= 3.51 ? 'blue' : m >= 2.51 ? 'warn' : 'bad';
+  const csv = (name, rows) => { const q = x => '"' + String(x ?? '').replace(/"/g, '""') + '"'; const b = new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+  S.evalAll = S.evalAll == null ? true : S.evalAll; S.evalFilter = S.evalFilter || 'all';
+  const stamp = t => t ? new Date(t).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : '–';
+  TV.evalres = async v => {
+    const q = S.evalAll ? '' : '?section=' + S.sel;
+    const [r, lg] = await Promise.all([GET('/api/eval/results' + q), GET('/api/eval/log' + q)]);
+    S.evalLog = lg.rows;
+    const done = lg.rows.filter(x => x.done).length, tot = lg.rows.length;
+    v.innerHTML = `<div class="row sp"><h2>⭐ ผลประเมินการสอน</h2>${S.evalAll ? '' : secSelect()}</div>
+    <div class="card"><div class="row sp"><label><input type="checkbox" id="ev-all" ${S.evalAll ? 'checked' : ''} data-act="evall"> รวมทุกกลุ่ม</label>
+      <div><span class="chip ${lg.open ? 'ok' : 'bad'}">${lg.open ? 'เปิดรับการประเมิน' : 'ปิดรับการประเมิน'}</span> <button class="btn sm sec" data-act="evtoggle" data-open="${lg.open ? 0 : 1}">${lg.open ? 'ปิดรับการประเมิน' : 'เปิดรับการประเมิน'}</button></div></div>
+      <p>ประเมินแล้ว <b>${done}</b> จาก <b>${tot}</b> คน (${tot ? Math.round(done * 1000 / tot) / 10 : 0}%) · ผลประเมินไม่ระบุตัวตน (เก็บเฉพาะวันที่ ไม่เก็บชื่อ)</p></div>
+    ${r.n ? r.sections.map(sec => `<div class="card flat"><div class="row sp" style="padding:1rem 1rem 0"><h3>${esc(sec.title)}</h3><span>ค่าเฉลี่ย <b>${sec.mean ?? '–'}</b> <span class="chip ${lvCls(sec.mean)}">${sec.level}</span></span></div>
+      <div class="tw"><table><tr><th>ข้อ</th><th>รายการ</th><th class="n">Mean</th><th class="n">SD</th><th class="n">5</th><th class="n">4</th><th class="n">3</th><th class="n">2</th><th class="n">1</th><th>ระดับ</th></tr>
+      ${sec.items.map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.text)}</td><td class="n"><b>${it.mean ?? '–'}</b></td><td class="n">${it.sd ?? '–'}</td>${[4, 3, 2, 1, 0].map(k => `<td class="n">${it.dist[k]}</td>`).join('')}<td><span class="chip ${lvCls(it.mean)}">${it.level}</span></td></tr>`).join('')}
+      <tr style="font-weight:700"><td></td><td>รวม</td><td class="n">${sec.mean ?? '–'}</td><td class="n">${sec.sd ?? '–'}</td><td colspan="5"></td><td><span class="chip ${lvCls(sec.mean)}">${sec.level}</span></td></tr></table></div></div>`).join('') : '<div class="card"><div class="empty">ยังไม่มีผู้ตอบแบบประเมิน</div></div>'}
+    ${r.n ? `<div class="card"><h3>ความคิดเห็นเพิ่มเติม (${r.comments.length})</h3>${r.comments.map(c => `<div class="msg assistant">${nl2br(c)}</div>`).join('') || '<div class="empty">ไม่มี</div>'}</div>` : ''}
+    <div class="card"><div class="row sp"><h3>log การเข้าประเมิน</h3><button class="btn sm" data-act="evcsv">⬇ ดาวน์โหลด log (CSV)</button></div>
+      <div class="row" style="gap:.4rem;margin:.4rem 0">${[['all', 'ทั้งหมด'], ['done', 'ประเมินแล้ว'], ['todo', 'ยังไม่ประเมิน']].map(([k, l]) => `<button class="btn sm ${S.evalFilter === k ? '' : 'sec'}" data-act="evfilter" data-k="${k}">${l} (${k === 'all' ? tot : k === 'done' ? done : tot - done})</button>`).join('')}</div>
+      <div class="tw"><table><tr><th>กลุ่ม</th><th>รหัสนักศึกษา</th><th>ชื่อ</th><th>สถานะ</th><th>เวลาที่ประเมิน</th></tr>
+      ${lg.rows.filter(x => S.evalFilter === 'all' || (S.evalFilter === 'done') === x.done).map(x => `<tr><td>${esc(x.section || '')}</td><td>${esc(x.code || '')}</td><td>${esc(x.name || '')}</td><td><span class="chip ${x.done ? 'ok' : 'bad'}">${x.done ? 'ประเมินแล้ว' : 'ยังไม่ประเมิน'}</span></td><td>${stamp(x.submitted_at)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">ไม่มีรายการ</td></tr>'}</table></div></div>`;
+  };
+  A.evall = el => { S.evalAll = el.checked; render(); };
+  A.evfilter = el => { S.evalFilter = el.dataset.k; render(); };
+  A.evtoggle = el => safe(async () => { await PUT('/api/eval/settings', { open: el.dataset.open === '1' }); render(); });
+  A.evcsv = () => csv('log-ประเมินการสอน.csv', [['กลุ่ม', 'รหัสนักศึกษา', 'ชื่อ-สกุล', 'สถานะ', 'เวลาที่ประเมิน']].concat((S.evalLog || []).map(x => [x.section, x.code, x.name, x.done ? 'ประเมินแล้ว' : 'ยังไม่ประเมิน', x.submitted_at ? new Date(x.submitted_at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'medium' }) : ''])));
+}
+
 /* =================== Tutor: ถามตอบทุกเรื่อง =================== */
 {
   if (!STUDENT_TABS.some(t => t[0] === 'tutor')) { const i = STUDENT_TABS.findIndex(t => t[0] === 'learn'); STUDENT_TABS.splice(i + 1, 0, ['tutor', '🎓 Tutor']); }
