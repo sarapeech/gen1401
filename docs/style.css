@@ -552,3 +552,18 @@ body.tch main{max-width:1440px}
 }
 @media(min-width:1000px) and (max-width:1600px){.lside.lban{grid-template-columns:none!important}.lbanner{padding-left:35%;min-height:270px}}
 @media(max-width:560px){.lbanner .lsub{display:block;font-size:.85rem}.lbanner .lribbon{font-size:1.05rem}.lbanner .lbcard,.lbanner .lnext{margin:0 .55rem}}
+
+/* v357: การ์ดบทเรียนฝั่งอาจารย์ */
+.chcard{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:1rem 1.2rem;margin-bottom:1rem;box-shadow:0 1px 3px rgba(40,60,120,.08)}
+.chhead{display:flex;gap:.9rem;align-items:center;flex-wrap:wrap}
+.chhead h3{margin:0;font-size:1.1rem}
+.chnum{width:46px;height:46px;border-radius:50%;background:var(--chc,#3e63dd);color:#fff;display:grid;place-items:center;font-weight:800;font-size:1.2rem;flex:none}
+.chbody{display:flex;gap:1rem;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-top:.8rem}
+.chchips{display:flex;gap:.5rem;flex-wrap:wrap;flex:1 1 380px}
+.chcp{display:flex;gap:.5rem;align-items:center;background:#f3f6fc;border:1px solid var(--line);border-radius:12px;padding:.4rem .8rem}
+.chcp .chi{font-size:1.4rem}.chcp b{display:block;font-size:.9rem;line-height:1.2}.chcp small{display:block;color:var(--mute);font-size:.8rem}
+.chbtns{display:flex;gap:.5rem;flex-wrap:wrap}
+.chsteps{margin-top:.8rem;border-top:1px dashed var(--line);padding-top:.4rem}
+.chsteps[hidden]{display:none}
+.chstep{display:flex;gap:.8rem;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:.5rem 0;border-bottom:1px solid #eef1f6}
+.chstep:last-child{border-bottom:0}
