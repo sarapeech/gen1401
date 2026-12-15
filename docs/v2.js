@@ -80,7 +80,7 @@ function textToContent(type, text, extra) {
 }
 
 /* =================== TEACHER: เนื้อหา/กิจกรรม =================== */
-TV.content = async v => {
+TV.contentTable = async v => {
   if (!S.sel) { v.innerHTML = noSection(); return; }
   const list = await GET('/api/activities?section=' + S.sel); S.acts = list;
   v.innerHTML = `<div class="row sp"><h2>เนื้อหาและกิจกรรมการเรียนรู้</h2><div class="row">${secSelect()}<button class="btn sec" data-act="actpack">📚 นำเข้าเนื้อหา 7 บท + แบบทดสอบ</button><button class="btn" data-act="actform">+ เพิ่มเนื้อหา/กิจกรรม</button></div></div>
@@ -89,10 +89,70 @@ TV.content = async v => {
   ${list.map(a => `<tr><td>${a.week || '–'}</td><td><b>${esc(a.title)}</b>${a.section_id ? '' : ' <span class="chip">ทุกกลุ่ม</span>'}<div class="small mute">${esc(a.file_name || a.url || '')}</div></td><td>${ACT[a.type][0]} ${ACT[a.type][1]}</td><td class="n">${a.done}/${a.total}</td><td class="n">${a.avg == null ? '–' : f1(a.avg)}</td><td><span class="chip ${a.published ? 'ok' : ''}">${a.published ? 'เผยแพร่' : 'ฉบับร่าง'}</span></td>
   <td class="nowrap">${a.type === 'reading' ? `<button class="btn sm sec" data-act="actview" data-id="${a.id}">ดูตัวอย่าง</button> ` : ''}<button class="btn sm" data-act="actprog" data-id="${a.id}">ความคืบหน้า</button> <button class="btn sm sec" data-act="actform" data-id="${a.id}">แก้ไข</button> <button class="btn sm bad" data-act="actdel" data-id="${a.id}">ลบ</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">ยังไม่มีเนื้อหา กด “เพิ่มเนื้อหา/กิจกรรม”</td></tr>'}</table></div></div>`;
 };
+
+/* ---- v357: มุมมองการ์ดต่อบท (จัดกลุ่มจากข้อมูลเดิม ไม่แก้ฐานข้อมูล) ---- */
+const CH_RE = /บทที่\s*(\d+)/;
+const chNum = t => { const m = CH_RE.exec(String(t || '')); return m ? Number(m[1]) : null; };
+const chTitle = t => { const m = /บทที่\s*\d+\s*(.*?)(?:\s*[—–-]\s*(?:เอกสารประกอบการสอน|สไลด์).*)?$/.exec(String(t || '')); return m ? m[1].trim() : ''; };
+const CHIP = {
+  reading: ['📘', 'เนื้อหา', n => `${n} ตอน`], slide: ['🖥️', 'สไลด์', n => `${n} ไฟล์`], document: ['📄', 'เอกสาร', n => `${n} ไฟล์`],
+  video: ['🎬', 'วิดีโอ', n => `${n} เรื่อง`], link: ['🔗', 'ลิงก์', n => `${n} ลิงก์`], flash: ['🗂️', 'บัตรคำ', n => `${n} ใบ`],
+  game: ['🎮', 'เกมฝึก', n => `${n} เกม`], asg: ['🛠️', 'ใบงานปฏิบัติ', () => ''], quiz: ['📝', 'แบบทดสอบท้ายบท', () => '']
+};
+const chPalette = ['#e5484d', '#30a46c', '#8e4ec6', '#3e63dd', '#f76b15', '#0d9ba8', '#d6409f'];
+function buildChapters(acts, quizzes, asgs) {
+  const map = new Map(); const other = [];
+  const get = n => { if (!map.has(n)) map.set(n, { n, title: '', weeks: [], acts: [], quizzes: [], asgs: [] }); return map.get(n); };
+  acts.forEach(a => { const n = chNum(a.title); if (n == null) { other.push(a); return; } const c = get(n); c.acts.push(a); if (a.week) c.weeks.push(a.week); if (!c.title) { const t = chTitle(a.title.replace(/^[^\wก-๙]+/, '').replace(/^(บทเรียน|บัตรคำทบทวน|แบบทดสอบท้ายบท)\s*/, '')); if (t) c.title = t; } });
+  quizzes.forEach(q => { const n = chNum(q.title); if (n != null) { const c = get(n); c.quizzes.push(q); if (!c.title) c.title = chTitle(q.title.replace(/^แบบทดสอบท้ายบท\s*/, '')); } });
+  asgs.forEach(x => { const n = chNum(x.title); if (n != null && /^(ใบงาน|แบบฝึกหัด)/.test(x.title)) { const c = get(n); c.asgs.push(x); if (!c.title) c.title = chTitle(x.title.replace(/^(ใบงาน|แบบฝึกหัด)/, '').replace(/^:/, '')); } });
+  const list = [...map.values()].sort((a, b) => a.n - b.n);
+  list.forEach(c => { c.weeks = [...new Set(c.weeks)].sort((a, b) => a - b); });
+  return { list, other };
+}
+const chChips = c => {
+  const cnt = { reading: 0, slide: 0, document: 0, video: 0, link: 0, flash: 0, game: 0 }; let cards = 0;
+  c.acts.forEach(a => {
+    if (a.type === 'document' && /สไลด์/.test(a.title)) cnt.slide++; else if (a.type === 'flash') { cnt.flash++; cards += ((a.content && a.content.cards) || []).length; }
+    else if (['match', 'sort', 'speed'].includes(a.type)) cnt.game++; else if (a.type === 'reading') cnt.reading += Math.max(1, ((a.content && a.content.sections) || []).filter(x => x.h).length); else if (cnt[a.type] != null) cnt[a.type]++;
+  });
+  const out = [];
+  [['reading'], ['slide'], ['document'], ['video'], ['link'], ['flash'], ['game']].forEach(([k]) => { const n = k === 'flash' ? cards : cnt[k]; if (cnt[k]) out.push(CHIP[k]); if (cnt[k]) out[out.length - 1] = [CHIP[k][0], CHIP[k][1], CHIP[k][2](n)]; });
+  if (c.asgs.length) out.push([CHIP.asg[0], c.asgs.length > 1 ? `${CHIP.asg[1]} (${c.asgs.length})` : CHIP.asg[1], '']);
+  if (c.quizzes.length) out.push([CHIP.quiz[0], CHIP.quiz[1], '']);
+  return out.map(([i, l, n]) => `<span class="chcp"><span class="chi">${i}</span><span><b>${l}</b>${n ? `<small>${n}</small>` : ''}</span></span>`).join('');
+};
+const chStep = a => `<div class="chstep"><div class="grow"><b>${ACT[a.type] ? ACT[a.type][0] : '•'} ${esc(a.title)}</b>${a.section_id ? '' : ' <span class="chip">ทุกกลุ่ม</span>'}<div class="small mute">${ACT[a.type] ? ACT[a.type][1] : a.type} · ทำแล้ว ${a.done}/${a.total} · <span class="chip ${a.published ? 'ok' : ''}">${a.published ? 'เผยแพร่' : 'ฉบับร่าง'}</span></div></div>
+  <div class="nowrap">${a.type === 'reading' ? `<button class="btn sm sec" data-act="actview" data-id="${a.id}">ดูตัวอย่าง</button> ` : ''}<button class="btn sm" data-act="actprog" data-id="${a.id}">ความคืบหน้า</button> <button class="btn sm sec" data-act="actform" data-id="${a.id}">แก้ไข</button> <button class="btn sm bad" data-act="actdel" data-id="${a.id}">ลบ</button></div></div>`;
+TV.content = async v => {
+  if (!S.sel) { v.innerHTML = noSection(); return; }
+  const [list, quizzes, asgs] = await Promise.all([GET('/api/activities?section=' + S.sel), GET('/api/quizzes').catch(() => []), GET('/api/assignments?section=' + S.sel).catch(() => [])]);
+  S.acts = list;
+  const qz = quizzes.filter(q => !q.section_id || q.section_id === S.sel);
+  const { list: chs, other } = buildChapters(list, qz, asgs);
+  const cardHtml = (c, i) => {
+    const color = chPalette[(c.n - 1) % chPalette.length];
+    const wk = c.weeks.length ? (c.weeks[0] === c.weeks[c.weeks.length - 1] ? `สัปดาห์ที่ ${c.weeks[0]}` : `สัปดาห์ที่ ${c.weeks[0]}–${c.weeks[c.weeks.length - 1]}`) : 'ยังไม่ระบุสัปดาห์';
+    const reading = c.acts.find(a => a.type === 'reading');
+    const nSteps = c.acts.length + c.quizzes.length + c.asgs.length;
+    const draft = c.acts.filter(a => !a.published).length;
+    return `<div class="chcard" style="--chc:${color}"><div class="chhead"><div class="chnum">${c.n}</div><div class="grow"><h3>บทที่ ${c.n} ${esc(c.title)}</h3><div class="small mute">${wk}${draft ? ` · <span class="chip warn">ฉบับร่าง ${draft}</span>` : ''}</div></div>
+    <div class="row"><button class="btn sm sec" ${reading ? `data-act="actform" data-id="${reading.id}"` : 'disabled title="ยังไม่มีบทเรียนอ่านในเว็บ"'}>แก้ไขบท</button><button class="btn sm" data-act="actform" data-week="${c.weeks[0] || ''}">เพิ่มขั้น</button></div></div>
+    <div class="chbody"><div class="chchips">${chChips(c) || '<span class="mute small">ยังไม่มีเนื้อหาในบทนี้</span>'}</div>
+    <div class="chbtns"><button class="btn sec" ${reading ? `data-act="actview" data-id="${reading.id}"` : 'disabled'}>👁 ดูหน้าเนื้อหา</button><button class="btn sec" data-act="chtoggle" data-n="${c.n}">จัดการขั้น (${nSteps}) ▾</button></div></div>
+    <div class="chsteps" id="chs-${c.n}" hidden>${c.acts.map(chStep).join('')}${c.asgs.map(x => `<div class="chstep"><div class="grow"><b>🛠️ ${esc(x.title)}</b><div class="small mute">ใบงาน · ส่งแล้ว ${x.submitted || 0} · ตรวจแล้ว ${x.graded || 0}</div></div><a class="btn sm" href="#/assignments">ไปที่แท็บงาน</a></div>`).join('')}${c.quizzes.map(q => `<div class="chstep"><div class="grow"><b>📝 ${esc(q.title)}</b><div class="small mute">แบบทดสอบ · ${(q.questions || []).length || q.n_questions || 0} ข้อ · ทำแล้ว ${q.attempts || 0} คน</div></div><a class="btn sm" href="#/quizzes">ไปที่แท็บแบบทดสอบ</a></div>`).join('') || ''}</div></div>`;
+  };
+  v.innerHTML = `<div class="row sp"><h2>📖 บทเรียน ${chs.length} บท</h2><div class="row">${secSelect()}<button class="btn sec" data-act="actpack">📚 นำเข้าเนื้อหา 7 บท + แบบทดสอบ</button><button class="btn" data-act="actform">+ เพิ่มเนื้อหา/กิจกรรม</button><button class="btn sec" data-act="chtable">มุมมองตาราง</button></div></div>
+  <div class="note">เส้นทางการเรียนรู้ที่นักศึกษาเห็น แก้ไขเนื้อหา แนบสไลด์/เอกสาร เพิ่มขั้น และจัดการลำดับได้ · จัดกลุ่มบทจากชื่อรายการ “บทที่ N” โดยอัตโนมัติ · เกมและแบบฝึกหัดเป็นการฝึก ไม่นับคะแนนเข้าเกรด</div>
+  ${chs.map(cardHtml).join('') || '<div class="card empty">ยังไม่มีเนื้อหา กด “นำเข้าเนื้อหา 7 บท” หรือ “เพิ่มเนื้อหา/กิจกรรม”</div>'}
+  ${other.length ? `<div class="chcard" style="--chc:#8b8d98"><div class="chhead"><div class="chnum">•</div><div class="grow"><h3>รายการอื่น ๆ (ไม่ระบุบท)</h3><div class="small mute">${other.length} รายการ</div></div></div><div class="chsteps">${other.map(chStep).join('')}</div></div>` : ''}`;
+};
+A.chtoggle = el => { const box = document.getElementById('chs-' + el.dataset.n); if (!box) return; box.hidden = !box.hidden; el.textContent = el.textContent.replace(/[▾▴]/, box.hidden ? '▾' : '▴'); };
+A.chtable = () => safe(() => TV.contentTable(document.getElementById('view')));
 A.actpack = () => { if (confirm('นำเข้าเนื้อหาบทที่ 1–7 ให้กลุ่มที่เลือก: ลิงก์เอกสาร/สไลด์ + บทเรียนอ่านในเว็บ + บัตรคำ + แบบทดสอบท้ายบท (แบบฝึกหัด ไม่นับคะแนน)\n\nรายการที่มีอยู่แล้วจะถูกอัปเดตเนื้อหาเป็นเวอร์ชันล่าสุด (แบบทดสอบที่มีคนทำแล้วจะไม่ถูกแก้)')) safe(async () => { const r = await POST('/api/activities/import-pack', { section_id: S.sel, refresh: true }); toast(`เพิ่มแล้ว: บทเรียน ${r.reading} · บัตรคำ ${r.cards} · แบบทดสอบ ${r.quizzes} · อัปเดต ${r.updated || 0} รายการ`); render(); }); };
 A.actseed = () => { if (confirm('เพิ่มเอกสารประกอบการสอนและสไลด์ 7 บท (เป็นลิงก์ไปยังไฟล์ใน Drive ของรายวิชา) ให้กลุ่มที่เลือก?\nรายการที่มีชื่อซ้ำจะไม่ถูกเพิ่มซ้ำ')) safe(async () => { const r = await POST('/api/activities/seed-gen1401', { section_id: S.sel }); toast(`เพิ่ม ${r.added} รายการ`); render(); }); };
 A.actform = el => {
-  const a = el.dataset.id ? S.acts.find(x => x.id === Number(el.dataset.id)) : { type: 'video', published: 1 };
+  const a = el.dataset.id ? S.acts.find(x => x.id === Number(el.dataset.id)) : { type: 'video', published: 1, week: el.dataset.week ? Number(el.dataset.week) : undefined };
   const docs = S.acts.filter(x => x.has_file && x.id !== a.id);
   modal(`<h2>${a.id ? 'แก้ไข' : 'เพิ่ม'}เนื้อหา/กิจกรรม</h2><form data-form="act" data-id="${a.id || ''}">
   <div class="grid g2"><div><label>ชนิด</label><select name="type" data-act="acttype" ${a.id ? 'disabled' : ''}>${Object.entries(ACT).map(([k, [i, l]]) => `<option value="${k}" ${a.type === k ? 'selected' : ''}>${i} ${l}</option>`).join('')}</select></div>
